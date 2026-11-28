@@ -118,7 +118,8 @@ protected:
 private:
     void RegisterLobbyJoinOrder(AMyPlayerState* PlayerState);
     void EnsureHost(const AMyPlayerState* ExcludedPlayerState = nullptr);
-    bool PickSeeker(AMyPlayerState*& OutSeekerPS) const;
+    // 술래 Count명을 고른다(술래 지망 → 상관없음 → 나머지 순)
+    bool PickSeekers(int32 Count, TArray<AMyPlayerState*>& OutSeekers) const;
 
     FString BuildGameTravelURL() const;
 

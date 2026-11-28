@@ -507,7 +507,9 @@ FString ALobbySettingsBoard::GetLabelSub(const AMyPlayerController* PC) const
 {
     if (PC && PC->HasLobbyGameSettings())
     {
-        return FString::Printf(TEXT("최대 %d명 · 방장만 바꿀 수 있어요"), PC->GetLobbyGameSettings().MaxPlayers);
+        const FLobbyGameSettings& S = PC->GetLobbyGameSettings();
+        return FString::Printf(TEXT("최대 %d명 · 술래 %s · 방장만 바꿀 수 있어요"), S.MaxPlayers,
+            *FLobbySettingRules::FormatValue(ELobbySettingField::SeekerCount, S.SeekerCount));
     }
     return TEXT("방장만 바꿀 수 있어요");
 }

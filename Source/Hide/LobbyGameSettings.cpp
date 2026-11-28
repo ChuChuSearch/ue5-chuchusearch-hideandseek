@@ -15,6 +15,7 @@ namespace
         bBuilt = true;
 
         GOptions[static_cast<int32>(ELobbySettingField::MaxPlayers)] = { 2, 3, 4, 5, 6, 7, 8 };
+        GOptions[static_cast<int32>(ELobbySettingField::SeekerCount)] = { 0, 1, 2 }; // 0 = 자동
         GOptions[static_cast<int32>(ELobbySettingField::HideTime)] = { 15, 20, 30, 45, 60, 90 };
 
         TArray<int32> Phase;
@@ -56,6 +57,7 @@ FString FLobbySettingRules::GetLabel(ELobbySettingField Field)
     switch (Field)
     {
     case ELobbySettingField::MaxPlayers: return TEXT("최대 인원");
+    case ELobbySettingField::SeekerCount: return TEXT("술래 수");
     case ELobbySettingField::HideTime:   return TEXT("숨는 시간");
     case ELobbySettingField::Phase1:     return TEXT("1단계");
     case ELobbySettingField::ForcedSwap: return TEXT("강제 교체");
@@ -83,7 +85,17 @@ FString FLobbySettingRules::FormatValue(ELobbySettingField Field, int32 Value)
     {
         return FString::Printf(TEXT("%d명"), Value);
     }
+    if (Field == ELobbySettingField::SeekerCount)
+    {
+        return Value <= 0 ? FString(TEXT("자동")) : FString::Printf(TEXT("%d명"), Value);
+    }
     return FormatTime(Value);
+}
+
+int32 FLobbySettingRules::ResolveSeekerCount(const FLobbyGameSettings& Settings, int32 PlayerCount)
+{
+    const int32 Wanted = Settings.SeekerCount > 0 ? Settings.SeekerCount : (PlayerCount >= 5 ? 2 : 1);
+    return FMath::Clamp(Wanted, 1, FMath::Max(1, PlayerCount - 1));
 }
 
 int32 FLobbySettingRules::GetValue(const FLobbyGameSettings& Settings, ELobbySettingField Field)
@@ -91,6 +103,7 @@ int32 FLobbySettingRules::GetValue(const FLobbyGameSettings& Settings, ELobbySet
     switch (Field)
     {
     case ELobbySettingField::MaxPlayers: return Settings.MaxPlayers;
+    case ELobbySettingField::SeekerCount: return Settings.SeekerCount;
     case ELobbySettingField::HideTime:   return Settings.HideTimeSeconds;
     case ELobbySettingField::Phase1:     return Settings.Phase1Seconds;
     case ELobbySettingField::ForcedSwap: return Settings.ForcedSwapSeconds;
@@ -105,6 +118,7 @@ void FLobbySettingRules::SetValue(FLobbyGameSettings& Settings, ELobbySettingFie
     switch (Field)
     {
     case ELobbySettingField::MaxPlayers: Settings.MaxPlayers = Value; break;
+    case ELobbySettingField::SeekerCount: Settings.SeekerCount = Value; break;
     case ELobbySettingField::HideTime:   Settings.HideTimeSeconds = Value; break;
     case ELobbySettingField::Phase1:     Settings.Phase1Seconds = Value; break;
     case ELobbySettingField::ForcedSwap: Settings.ForcedSwapSeconds = Value; break;

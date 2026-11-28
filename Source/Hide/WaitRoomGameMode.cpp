@@ -686,43 +686,44 @@ void AWaitRoomGameMode::EnsureHost(const AMyPlayerState* ExcludedPlayerState)
     }
 }
 
-bool AWaitRoomGameMode::PickSeeker(AMyPlayerState*& OutSeekerPS) const
+bool AWaitRoomGameMode::PickSeekers(int32 Count, TArray<AMyPlayerState*>& OutSeekers) const
 {
-    OutSeekerPS = nullptr;
-    if (!GameState) return false;
+    OutSeekers.Reset();
+    if (!GameState || Count <= 0) return false;
 
+    // 술래 지망 → 상관없음 → 러너 지망 순으로, 같은 무리 안에서는 무작위로 채운다
     TArray<AMyPlayerState*> SeekerWish;
     TArray<AMyPlayerState*> Any;
-    TArray<AMyPlayerState*> Everyone;
+    TArray<AMyPlayerState*> Others;
 
     for (APlayerState* PS : GameState->PlayerArray)
     {
         AMyPlayerState* MPS = Cast<AMyPlayerState>(PS);
         if (!MPS) continue;
 
-        Everyone.Add(MPS);
-
         switch (MPS->GetPreference())
         {
         case ERolePreference::SeekerWish: SeekerWish.Add(MPS); break;
         case ERolePreference::Any:        Any.Add(MPS);        break;
-        case ERolePreference::RunnerWish:                         break;
-        default:                                                break;
+        default:                          Others.Add(MPS);     break;
         }
     }
 
-    auto PickRandom = [](const TArray<AMyPlayerState*>& Arr) -> AMyPlayerState*
+    auto TakeRandom = [&OutSeekers, Count](TArray<AMyPlayerState*>& Pool)
+    {
+        while (OutSeekers.Num() < Count && Pool.Num() > 0)
         {
-            if (Arr.Num() <= 0) return nullptr;
-            const int32 Idx = FMath::RandRange(0, Arr.Num() - 1);
-            return Arr.IsValidIndex(Idx) ? Arr[Idx] : nullptr;
-        };
+            const int32 Idx = FMath::RandRange(0, Pool.Num() - 1);
+            OutSeekers.Add(Pool[Idx]);
+            Pool.RemoveAtSwap(Idx);
+        }
+    };
 
-    if (AMyPlayerState* Pick = PickRandom(SeekerWish)) { OutSeekerPS = Pick; return true; }
-    if (AMyPlayerState* Pick = PickRandom(Any)) { OutSeekerPS = Pick; return true; }
-    if (AMyPlayerState* Pick = PickRandom(Everyone)) { OutSeekerPS = Pick; return true; }
+    TakeRandom(SeekerWish);
+    TakeRandom(Any);
+    TakeRandom(Others);
 
-    return false;
+    return OutSeekers.Num() > 0;
 }
 
 FString AWaitRoomGameMode::BuildGameTravelURL() const
@@ -791,15 +792,16 @@ bool AWaitRoomGameMode::TryStartGame(APlayerController* RequestPC, FString* OutF
         return false;
     }
 
-    AMyPlayerState* SeekerPS = nullptr;
-    if (!PickSeeker(SeekerPS) || !SeekerPS) return false;
+    const int32 SeekerCount = FLobbySettingRules::ResolveSeekerCount(GetLobbyGameSettings(), GameState->PlayerArray.Num());
+    TArray<AMyPlayerState*> SeekerPSs;
+    if (!PickSeekers(SeekerCount, SeekerPSs)) return false;
 
     for (APlayerState* PS : GameState->PlayerArray)
     {
         AMyPlayerState* MPS = Cast<AMyPlayerState>(PS);
         if (!MPS) continue;
 
-        const EFinalRole NewFinalRole = (MPS == SeekerPS)
+        const EFinalRole NewFinalRole = SeekerPSs.Contains(MPS)
             ? EFinalRole::Seeker
             : EFinalRole::Runner;
 

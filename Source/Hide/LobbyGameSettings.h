@@ -14,6 +14,10 @@ struct FLobbyGameSettings
     UPROPERTY(BlueprintReadOnly)
     int32 MaxPlayers = 4;
 
+    // 술래 수. 0이면 자동(인원에 맞춰 1~2명)
+    UPROPERTY(BlueprintReadOnly)
+    int32 SeekerCount = 0;
+
     UPROPERTY(BlueprintReadOnly)
     int32 HideTimeSeconds = 30;
 
@@ -32,6 +36,7 @@ struct FLobbyGameSettings
     bool operator==(const FLobbyGameSettings& Other) const
     {
         return MaxPlayers == Other.MaxPlayers
+            && SeekerCount == Other.SeekerCount
             && HideTimeSeconds == Other.HideTimeSeconds
             && Phase1Seconds == Other.Phase1Seconds
             && ForcedSwapSeconds == Other.ForcedSwapSeconds
@@ -50,6 +55,7 @@ struct FLobbyGameSettings
 enum class ELobbySettingField : uint8
 {
     MaxPlayers,
+    SeekerCount,
     HideTime,
     Phase1,
     ForcedSwap,
@@ -76,6 +82,9 @@ struct HIDE_API FLobbySettingRules
     static int32 StepValue(ELobbySettingField Field, int32 Current, int32 Step);
 
     static FString FormatTime(int32 Seconds);
+
+    // 이번 판의 실제 술래 수. 자동이면 4명까지 1명, 5명부터 2명. 러너가 최소 1명은 남는다.
+    static int32 ResolveSeekerCount(const FLobbyGameSettings& Settings, int32 PlayerCount);
 };
 
 // 서버의 GameInstance에 붙어 맵이 바뀌어도(대기실 ↔ 게임) 설정을 기억한다.

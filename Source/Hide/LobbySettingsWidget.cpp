@@ -344,7 +344,13 @@ void ULobbySettingsWidget::Refresh()
     {
         const ELobbySettingField Field = static_cast<ELobbySettingField>(i);
         const int32 Value = FLobbySettingRules::GetValue(Settings, Field);
-        Rows[i].Value->SetText(FText::FromString(PC->HasLobbyGameSettings() ? FLobbySettingRules::FormatValue(Field, Value) : TEXT("…")));
+        FString ValueText = PC->HasLobbyGameSettings() ? FLobbySettingRules::FormatValue(Field, Value) : TEXT("…");
+        if (PC->HasLobbyGameSettings() && Field == ELobbySettingField::SeekerCount && Value <= 0)
+        {
+            // 자동이면 지금 인원으로 몇 명이 되는지 같이 보여 준다
+            ValueText += FString::Printf(TEXT(" (%d명)"), FLobbySettingRules::ResolveSeekerCount(Settings, FMath::Max(2, PlayerCount)));
+        }
+        Rows[i].Value->SetText(FText::FromString(ValueText));
 
         // 방장만 < >가 보인다(자리는 남겨 줄이 흔들리지 않게)
         const ESlateVisibility ArrowVis = bHost ? ESlateVisibility::Visible : ESlateVisibility::Hidden;

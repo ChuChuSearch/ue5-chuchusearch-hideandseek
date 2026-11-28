@@ -391,6 +391,10 @@ private:
     UPROPERTY(Transient)
     class UReconnectWaitWidget* ReconnectWaitWidget = nullptr;
 
+    // 숨는 시간 동안 술래 화면을 가리는 막
+    UPROPERTY(Transient)
+    class USeekerBlindWidget* SeekerBlindWidget = nullptr;
+
     // ===== 페이즈 소리 / 배경음 (각 클라 로컬에서만 재생) =====
     UPROPERTY(EditDefaultsOnly, Category = "Sound|Music")
     USoundBase* WaitRoomMusic = nullptr;

@@ -40,6 +40,10 @@ public:
     virtual void Logout(AController* Exiting) override;
 
     void SpawnPlayerAsRole(APlayerController* PC, bool bSeeker);
+
+    // 역할별 시작 지점: PlayerStart의 Player Start Tag가 "Seeker"면 술래, "Runner"면 러너 전용.
+    // 맞는 태그가 없으면 태그 없는 시작 지점 → 아무 시작 지점 순으로 고른다(여러 개면 무작위).
+    virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
     void HandleRunnerEliminated(AMyCharacter* EliminatedRunner);
     // 모든 플레이어 화면에 탈락 알림. 실제 탈락 순간에 한 번만 호출(재접속 시 유령 전환에서는 호출 안 함)
     void BroadcastEliminationNotice(const AMyCharacter* EliminatedRunner) const;

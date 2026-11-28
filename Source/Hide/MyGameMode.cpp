@@ -547,6 +547,38 @@ void AMyGameMode::SpawnPlayerAsRole(APlayerController* PC, bool bSeeker)
     NewChar->SetIsSeeker_Server(bSeeker);
 }
 
+AActor* AMyGameMode::ChoosePlayerStart_Implementation(AController* Player)
+{
+    const AMyPlayerState* PS = Player ? Player->GetPlayerState<AMyPlayerState>() : nullptr;
+    const bool bSeeker = PS && PS->GetFinalRole() == EFinalRole::Seeker;
+    const FName WantedTag = bSeeker ? FName(TEXT("Seeker")) : FName(TEXT("Runner"));
+
+    TArray<APlayerStart*> RoleStarts;
+    TArray<APlayerStart*> UntaggedStarts;
+    TArray<APlayerStart*> AllStarts;
+    for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+    {
+        APlayerStart* Start = *It;
+        AllStarts.Add(Start);
+        if (Start->PlayerStartTag == WantedTag)
+        {
+            RoleStarts.Add(Start);
+        }
+        else if (Start->PlayerStartTag.IsNone())
+        {
+            UntaggedStarts.Add(Start);
+        }
+    }
+
+    const TArray<APlayerStart*>& Pool = RoleStarts.Num() > 0 ? RoleStarts
+        : (UntaggedStarts.Num() > 0 ? UntaggedStarts : AllStarts);
+    if (Pool.Num() == 0)
+    {
+        return Super::ChoosePlayerStart_Implementation(Player);
+    }
+    return Pool[FMath::RandRange(0, Pool.Num() - 1)];
+}
+
 void AMyGameMode::PostSeamlessTravel()
 {
     Super::PostSeamlessTravel();

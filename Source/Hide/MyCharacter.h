@@ -94,9 +94,19 @@ public:
     float SeekerAttackCooldownSeconds = 0.4f; // 연타 방지용
 
     // true면 숨는 시간(HideTime) 동안 술래의 공격/파괴 스킬을 서버에서 막는다.
-    // 기존 플레이 규칙을 유지하기 위해 기본값은 false(허용).
+    // 숨는 시간에는 술래 화면이 가려지고 움직일 수 없으므로 기본으로 막는다.
     UPROPERTY(EditDefaultsOnly, Category = "Attack")
-    bool bBlockSeekerActionsDuringHideTime = false;
+    bool bBlockSeekerActionsDuringHideTime = true;
+
+    // 숨는 시간(HideTime) 동안 술래는 제자리에서 기다린다(이동·점프 입력 무시, 화면은 컨트롤러가 가린다)
+    UPROPERTY(EditDefaultsOnly, Category = "Movement")
+    bool bFreezeSeekerDuringHideTime = true;
+
+    // 지금 숨는 시간이라 술래가 기다려야 하는지(게임 맵 술래만, 로비 연습에는 숨는 시간이 없다)
+    bool IsWaitingForHideTime() const;
+
+    virtual void AddMovementInput(FVector WorldDirection, float ScaleValue = 1.0f, bool bForce = false) override;
+    virtual void Jump() override;
 
     // ===== Elimination (minimal) =====
     UFUNCTION(BlueprintCallable)

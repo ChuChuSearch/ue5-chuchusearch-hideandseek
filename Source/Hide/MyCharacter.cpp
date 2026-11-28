@@ -512,6 +512,35 @@ bool AMyCharacter::IsActionBlockedByGamePhase() const
     return bIsSeeker && bBlockSeekerActionsDuringHideTime && Phase == EGamePhase::HideTime;
 }
 
+bool AMyCharacter::IsWaitingForHideTime() const
+{
+    if (!bIsSeeker || !bFreezeSeekerDuringHideTime || bEliminated)
+    {
+        return false;
+    }
+
+    const AMyGameState* GS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr;
+    return GS && GS->GetGamePhase() == EGamePhase::HideTime;
+}
+
+void AMyCharacter::AddMovementInput(FVector WorldDirection, float ScaleValue, bool bForce)
+{
+    if (IsWaitingForHideTime())
+    {
+        return;
+    }
+    Super::AddMovementInput(WorldDirection, ScaleValue, bForce);
+}
+
+void AMyCharacter::Jump()
+{
+    if (IsWaitingForHideTime())
+    {
+        return;
+    }
+    Super::Jump();
+}
+
 bool AMyCharacter::IsTeammatePossessedProp(const APropBase* Prop) const
 {
     if (!IsValid(Prop) || !Prop->IsPossessedNet())

@@ -35,6 +35,7 @@
 #include "LobbyPanelWidget.h"
 #include "LobbySettingsWidget.h"
 #include "ReconnectWaitWidget.h"
+#include "SeekerBlindWidget.h"
 #include "SpectateHudWidget.h"
 #include "PropIconSet.h"
 #include "Components/SizeBox.h"
@@ -1938,6 +1939,17 @@ void AMyPlayerController::ShowGameRoomUI()
         }
     }
 
+    // 숨는 시간 동안 술래 화면을 가리는 막(술래가 아니거나 숨는 시간이 아니면 숨어 있다).
+    // 게임 화면 UI는 덮고, 조작 안내·설정·점수판은 위에 보이게 한다.
+    if (!SeekerBlindWidget)
+    {
+        SeekerBlindWidget = CreateWidget<USeekerBlindWidget>(this, USeekerBlindWidget::StaticClass());
+        if (SeekerBlindWidget)
+        {
+            SeekerBlindWidget->AddToViewport(780);
+        }
+    }
+
     if (!CrosshairWidget)
     {
         CrosshairWidget = CreateWidget<UCrosshairWidget>(this, UCrosshairWidget::StaticClass());
@@ -2066,6 +2078,12 @@ void AMyPlayerController::CloseGameRoomUI()
     {
         ReconnectWaitWidget->RemoveFromParent();
         ReconnectWaitWidget = nullptr;
+    }
+
+    if (SeekerBlindWidget)
+    {
+        SeekerBlindWidget->RemoveFromParent();
+        SeekerBlindWidget = nullptr;
     }
 }
 

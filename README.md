@@ -4,9 +4,7 @@
 
 **물체로 변신해 숨고, 마법으로 찾아내는 3인칭 멀티플레이 숨바꼭질**
 
-![Unreal Engine 5.4](https://img.shields.io/badge/Unreal_Engine-5.4-0E1128?logo=unrealengine) ![C++20](https://img.shields.io/badge/C++-20-00599C?logo=cplusplus) ![Blueprint](https://img.shields.io/badge/Blueprint-Visual_Scripting-137CBD?logo=unrealengine) ![Multiplayer](https://img.shields.io/badge/Multiplayer-Listen_%7C_Dedicated-8A2BE2) ![AWS EC2](https://img.shields.io/badge/AWS-EC2-FF9900?logo=amazonwebservices) ![Windows](https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows)
-
-[![Latest Release](https://img.shields.io/github/v/release/ChuChuSearch/ue5-chuchusearch-hideandseek?label=Release&logo=github&color=2EA043)](https://github.com/ChuChuSearch/ue5-chuchusearch-hideandseek/releases/latest) ![Team](https://img.shields.io/badge/Team-3%EC%9D%B8_%28%ED%94%84%EB%A1%9C%EA%B7%B8%EB%9E%98%EB%B0%8D_1%EC%9D%B8%29-FF7F7F) ![Status](https://img.shields.io/badge/Status-%EA%B0%9C%EB%B0%9C_%EC%A4%91-success) [![YouTube](https://img.shields.io/badge/YouTube-%EC%8B%9C%EC%97%B0_%EC%98%81%EC%83%81-FF0000?logo=youtube)](https://youtu.be/NzZujXlLXhQ)
+[![Latest Release](https://img.shields.io/github/v/release/ChuChuSearch/ue5-chuchusearch-hideandseek?label=Release&logo=github&color=2EA043)](https://github.com/ChuChuSearch/ue5-chuchusearch-hideandseek/releases/latest) ![Unreal Engine 5.4](https://img.shields.io/badge/Unreal_Engine-5.4-0E1128?logo=unrealengine) ![C++20](https://img.shields.io/badge/C++-20-00599C?logo=cplusplus) ![Multiplayer](https://img.shields.io/badge/Multiplayer-Listen_%7C_Dedicated-8A2BE2) ![Windows](https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows)
 
 [![ChuChuSearch Gameplay](https://img.youtube.com/vi/NzZujXlLXhQ/maxresdefault.jpg)](https://youtu.be/NzZujXlLXhQ)
 

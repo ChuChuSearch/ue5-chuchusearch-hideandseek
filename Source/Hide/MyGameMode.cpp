@@ -576,7 +576,30 @@ AActor* AMyGameMode::ChoosePlayerStart_Implementation(AController* Player)
     {
         return Super::ChoosePlayerStart_Implementation(Player);
     }
-    return Pool[FMath::RandRange(0, Pool.Num() - 1)];
+
+    // 이미 다른 캐릭터가 서 있는 시작 지점은 피한다(모두 차 있으면 아무 데나)
+    const APawn* OwnPawn = Player ? Player->GetPawn() : nullptr;
+    TArray<APlayerStart*> FreeStarts;
+    for (APlayerStart* Start : Pool)
+    {
+        bool bOccupied = false;
+        for (TActorIterator<APawn> PawnIt(GetWorld()); PawnIt; ++PawnIt)
+        {
+            if (*PawnIt != OwnPawn
+                && FVector::DistSquared2D(PawnIt->GetActorLocation(), Start->GetActorLocation()) < FMath::Square(150.f))
+            {
+                bOccupied = true;
+                break;
+            }
+        }
+        if (!bOccupied)
+        {
+            FreeStarts.Add(Start);
+        }
+    }
+
+    const TArray<APlayerStart*>& Final = FreeStarts.Num() > 0 ? FreeStarts : Pool;
+    return Final[FMath::RandRange(0, Final.Num() - 1)];
 }
 
 void AMyGameMode::PostSeamlessTravel()

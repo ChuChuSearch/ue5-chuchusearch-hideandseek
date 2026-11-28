@@ -359,6 +359,12 @@ UEliminationNoticeWidget* AMyPlayerController::EnsureNoticeWidget()
         // 피격 효과(900) 아래, 게임 UI 위
         EliminationNoticeWidget->AddToViewport(850);
     }
+    if (EliminationNoticeWidget)
+    {
+        // 위쪽 시간 바(프레임 + 팀 이름 + 시간 + 타임라인 바를 담은 Overlay) 바로 아래에 띄운다
+        const UWidget* Frame = GameRoomWidgetInstance ? GameRoomWidgetInstance->GetWidgetFromName(TEXT("TimeBar")) : nullptr;
+        EliminationNoticeWidget->SetTopAnchor(Frame ? Frame->GetParent() : nullptr);
+    }
     return EliminationNoticeWidget;
 }
 
@@ -2696,7 +2702,7 @@ void AMyPlayerController::ShowGameResultLocal(EFinalRole WinningRole)
     }
 
     AMyGameState* ResultSource = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr;
-    if (GameResultWidgetInstance && LastGameResultSource.Get() == ResultSource)
+    if (ResultScoreWidget && ResultScoreWidget->IsInViewport() && LastGameResultSource.Get() == ResultSource)
     {
         return;
     }
@@ -2713,46 +2719,9 @@ void AMyPlayerController::ShowGameResultLocal(EFinalRole WinningRole)
     StopMusic();
     PlayUISound(bWon ? WinSound : LoseSound);
 
-    UE_LOG(LogTemp, Log, TEXT("ClientShowGameResult: WinningRole=%d, bWon=%s, ResultWidgetClass=%s"),
+    UE_LOG(LogTemp, Log, TEXT("ClientShowGameResult: WinningRole=%d, bWon=%s"),
         static_cast<int32>(WinningRole),
-        bWon ? TEXT("true") : TEXT("false"),
-        WBP_GameResult ? *WBP_GameResult->GetName() : TEXT("None"));
-
-    if (WBP_GameResult)
-    {
-        if (!GameResultWidgetInstance)
-        {
-            GameResultWidgetInstance = CreateWidget<UUserWidget>(this, WBP_GameResult);
-        }
-
-        if (GameResultWidgetInstance)
-        {
-            GameResultWidgetInstance->AddToViewport(1000);
-
-            if (UFunction* PlayResultFn = GameResultWidgetInstance->FindFunction(TEXT("PlayResult")))
-            {
-                struct FPlayResultParams
-                {
-                    EFinalRole WinningRole;
-                    bool bWon;
-                };
-
-                FPlayResultParams Params;
-                Params.WinningRole = WinningRole;
-                Params.bWon = bWon;
-                GameResultWidgetInstance->ProcessEvent(PlayResultFn, &Params);
-            }
-            else
-            {
-                UE_LOG(LogTemp, Warning, TEXT("WBP_GameResult has no PlayResult function."));
-            }
-
-            bShowMouseCursor = true;
-            FInputModeUIOnly InputMode;
-            InputMode.SetWidgetToFocus(GameResultWidgetInstance->TakeWidget());
-            SetInputMode(InputMode);
-        }
-    }
+        bWon ? TEXT("true") : TEXT("false"));
 
     // 결과 화면 위에 대기실 복귀 카운트다운(+ 방장용 바로 이동 버튼)
     if (!ReturnCountdownWidget)
@@ -2765,7 +2734,7 @@ void AMyPlayerController::ShowGameResultLocal(EFinalRole WinningRole)
         bShowMouseCursor = true;
     }
 
-    // 결과 영상 위 오른쪽에 이번 판 점수(MVP, 팀별 순위, 칭호). 결과 화면은 UI 전용 입력이라 Tab 점수판이 안 열린다.
+    // 화면 가운데에 이번 판 점수(승패, MVP, 팀별 순위, 칭호). 결과 화면은 UI 전용 입력이라 Tab 점수판이 안 열린다.
     HideScoreboard();
     if (!ResultScoreWidget)
     {
@@ -2774,8 +2743,18 @@ void AMyPlayerController::ShowGameResultLocal(EFinalRole WinningRole)
     if (ResultScoreWidget && !ResultScoreWidget->IsInViewport())
     {
         ResultScoreWidget->SetWinningRole(WinningRole);
-        ResultScoreWidget->AddToViewport(1001);
+        ResultScoreWidget->SetLocalWon(bWon);
+        ResultScoreWidget->AddToViewport(1000);
     }
+
+    // 마우스로 "바로 대기실로" 버튼을 누를 수 있게
+    bShowMouseCursor = true;
+    FInputModeUIOnly InputMode;
+    if (ReturnCountdownWidget)
+    {
+        InputMode.SetWidgetToFocus(ReturnCountdownWidget->TakeWidget());
+    }
+    SetInputMode(InputMode);
 
     OnGameResultReceived(WinningRole, bWon);
 }

@@ -26,8 +26,11 @@ namespace
     constexpr float HoldSeconds = 3.0f;
     constexpr float FadeOutSeconds = 0.6f;
 
-    // 화면 위 시간 표시 아래쯤
+    // 시간 바를 못 찾았을 때 쓰는 높이
     constexpr float TopOffset = 190.f;
+
+    // 시간 바 아래로 띄우는 간격
+    constexpr float AnchorGap = 12.f;
 }
 
 TSharedRef<SWidget> UEliminationNoticeWidget::RebuildWidget()
@@ -154,9 +157,40 @@ void UEliminationNoticeWidget::AddMessage(const FString& Highlight, const FStrin
     EntryAges.Add(0.f);
 }
 
+void UEliminationNoticeWidget::UpdateListTop(const FGeometry& MyGeometry)
+{
+    UOverlaySlot* ListSlot = List ? Cast<UOverlaySlot>(List->Slot) : nullptr;
+    if (!ListSlot)
+    {
+        return;
+    }
+
+    // 시간 바가 화면에 있으면 그 아래 끝 + 간격. 해상도/화면 비율이 바뀌어도 따라간다.
+    float Top = TopOffset;
+    const UWidget* Anchor = TopAnchor.Get();
+    if (Anchor && Anchor->IsVisible())
+    {
+        const FGeometry& AnchorGeometry = Anchor->GetCachedGeometry();
+        const FVector2D AnchorSize = AnchorGeometry.GetLocalSize();
+        if (AnchorSize.Y > 1.f)
+        {
+            const FVector2D Bottom = AnchorGeometry.LocalToAbsolute(FVector2D(0.f, AnchorSize.Y));
+            Top = MyGeometry.AbsoluteToLocal(Bottom).Y + AnchorGap;
+        }
+    }
+
+    if (FMath::Abs(Top - AppliedTop) > 0.5f)
+    {
+        AppliedTop = Top;
+        ListSlot->SetPadding(FMargin(0.f, Top, 0.f, 0.f));
+    }
+}
+
 void UEliminationNoticeWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
+
+    UpdateListTop(MyGeometry);
 
     for (int32 i = Entries.Num() - 1; i >= 0; --i)
     {

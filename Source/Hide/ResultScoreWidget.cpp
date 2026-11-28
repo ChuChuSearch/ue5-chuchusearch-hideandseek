@@ -32,6 +32,11 @@ namespace
     const FLinearColor PanelInnerLine = Hex(240, 196, 128);
     const FLinearColor RibbonFill = Hex(146, 92, 232);
     const FLinearColor RibbonLine = Hex(92, 46, 170);
+    const FLinearColor WinRibbonFill = Hex(255, 176, 40);
+    const FLinearColor WinRibbonLine = Hex(196, 110, 10);
+    const FLinearColor LoseRibbonFill = Hex(110, 120, 150);
+    const FLinearColor LoseRibbonLine = Hex(60, 66, 90);
+    const FLinearColor BackdropColor = Hex(8, 10, 20, 170);
     const FLinearColor LabelColor = Hex(122, 74, 30);
     const FLinearColor SubLabelColor = Hex(122, 74, 30, 160);
     const FLinearColor AccentDark = Hex(214, 82, 90);
@@ -44,12 +49,12 @@ namespace
 
     constexpr float CardWidth = 470.f;
 
-    // 결과 영상이 이만큼 나온 뒤 카드가 나타난다
-    constexpr float ShowDelay = 2.5f;
+    // 결과 화면이 뜬 뒤 이만큼 지나 카드가 나타난다
+    constexpr float ShowDelay = 0.3f;
     constexpr float SlideTime = 0.45f;
 
-    // 카드 폭 + 오른쪽 여백보다 크게 해서 화면 밖에서 출발한다
-    constexpr float SlideDistance = 620.f;
+    // 이만큼 아래에서 떠오른다
+    constexpr float SlideDistance = 80.f;
 
     // 내용을 만든 뒤 나타나기까지 최소 간격(레이아웃이 자리 잡을 시간)
     constexpr float PrepareTime = 0.2f;
@@ -96,15 +101,24 @@ void UResultScoreWidget::BuildShell()
     UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("Root"));
     WidgetTree->RootWidget = Root;
 
-    // 화면 오른쪽 가운데. 아래쪽 복귀 카운트다운과 겹치지 않게 위로 조금 올린다.
+    // 게임 화면을 어둡게 덮어 점수판이 잘 보이게 한다
+    UBorder* Backdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Backdrop"));
+    Backdrop->SetBrushColor(BackdropColor);
+    if (UOverlaySlot* S = Root->AddChildToOverlay(Backdrop))
+    {
+        S->SetHorizontalAlignment(HAlign_Fill);
+        S->SetVerticalAlignment(VAlign_Fill);
+    }
+
+    // 화면 가운데. 아래쪽 복귀 카운트다운과 겹치지 않게 위로 조금 올린다.
     Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CardWrap"));
     Card->SetBrushColor(FLinearColor::Transparent);
     Card->SetPadding(FMargin(0.f));
     if (UOverlaySlot* S = Root->AddChildToOverlay(Card))
     {
-        S->SetHorizontalAlignment(HAlign_Right);
+        S->SetHorizontalAlignment(HAlign_Center);
         S->SetVerticalAlignment(VAlign_Center);
-        S->SetPadding(FMargin(0.f, 0.f, 48.f, 90.f));
+        S->SetPadding(FMargin(0.f, 24.f, 0.f, 150.f));
     }
 
     UOverlay* CardOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("Card"));
@@ -133,6 +147,7 @@ void UResultScoreWidget::BuildShell()
     Width->SetContent(Body);
 
     UBorder* Ribbon = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Ribbon"));
+    RibbonBorder = Ribbon;
     Ribbon->SetBrush(RoundBox(RibbonFill, 14.f, RibbonLine, 3.f));
     Ribbon->SetPadding(FMargin(36.f, 6.f, 36.f, 8.f));
     if (UOverlaySlot* S = CardOverlay->AddChildToOverlay(Ribbon))
@@ -141,17 +156,36 @@ void UResultScoreWidget::BuildShell()
         S->SetVerticalAlignment(VAlign_Top);
     }
 
-    UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Title"));
-    Title->SetText(FText::FromString(TEXT("이번 판 결과")));
-    Title->SetFont(MakeFont(true, 24, RibbonLine, 2));
-    Title->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-    Ribbon->SetContent(Title);
+    TitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Title"));
+    TitleText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+    Ribbon->SetContent(TitleText);
+    ApplyTitle();
 
-    // 처음에는 숨겨 두고 결과 영상이 잠깐 나온 뒤 화면 오른쪽 밖에서 미끄러져 들어온다.
+    // 처음에는 숨겨 두고 잠깐 뒤 아래에서 떠오른다.
     // (투명도로 페이드하면 둥근 상자 테두리 선만 투명도를 따르지 않아 테두리만 먼저 보인다)
     // 버튼(복귀 카운트다운)을 가리지 않게 클릭은 통과.
     Card->SetVisibility(ESlateVisibility::Hidden);
     SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void UResultScoreWidget::SetLocalWon(bool bInWon)
+{
+    bLocalWon = bInWon;
+    ApplyTitle();
+}
+
+void UResultScoreWidget::ApplyTitle()
+{
+    if (!TitleText || !RibbonBorder)
+    {
+        return;
+    }
+
+    // 결과 영상 대신 리본에 내 승패를 크게 보여 준다
+    const FLinearColor Line = bLocalWon ? WinRibbonLine : LoseRibbonLine;
+    RibbonBorder->SetBrush(RoundBox(bLocalWon ? WinRibbonFill : LoseRibbonFill, 14.f, Line, 3.f));
+    TitleText->SetText(FText::FromString(bLocalWon ? TEXT("승리!") : TEXT("패배")));
+    TitleText->SetFont(MakeFont(true, 30, Line, 2));
 }
 
 void UResultScoreWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -178,10 +212,10 @@ void UResultScoreWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
             return;
         }
 
-        // 화면 오른쪽 밖에서 들어오며 끝에서 살짝 부드럽게 멈춘다
+        // 아래에서 떠오르며 끝에서 살짝 부드럽게 멈춘다
         const float T = FMath::Clamp((Elapsed - SlideStart) / SlideTime, 0.f, 1.f);
         const float Ease = 1.f - FMath::Pow(1.f - T, 3.f);
-        Card->SetRenderTranslation(FVector2D(SlideDistance * (1.f - Ease), 0.f));
+        Card->SetRenderTranslation(FVector2D(0.f, SlideDistance * (1.f - Ease)));
         if (!Card->IsVisible())
         {
             Card->SetVisibility(ESlateVisibility::HitTestInvisible);

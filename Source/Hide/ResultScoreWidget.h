@@ -9,8 +9,8 @@ class UBorder;
 class UTextBlock;
 class UVerticalBox;
 
-// 결과 화면 오른쪽에 뜨는 "이번 판 결과" 카드.
-// 결과 영상이 잠깐 나온 뒤 미끄러지듯 나타나서 MVP와 팀별 순위, 칭호를 보여 준다.
+// 결과 화면 가운데에 뜨는 "이번 판 결과" 카드.
+// 화면을 어둡게 덮고 아래에서 떠오르며 내 승패, MVP와 팀별 순위, 칭호를 보여 준다.
 // 게임이 끝나면 서버가 모두의 점수를 공개하므로(AMyPlayerState::RevealScores_Server) 그 값을 쓴다.
 UCLASS()
 class HIDE_API UResultScoreWidget : public UUserWidget
@@ -19,6 +19,7 @@ class HIDE_API UResultScoreWidget : public UUserWidget
 
 public:
     void SetWinningRole(EFinalRole InWinningRole) { WinningRole = InWinningRole; }
+    void SetLocalWon(bool bInWon);
 
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -46,6 +47,15 @@ private:
     FSlateFontInfo MakeFont(bool bBold, int32 Size, const FLinearColor& OutlineColor = FLinearColor::Transparent, int32 OutlineSize = 0) const;
 
     EFinalRole WinningRole = EFinalRole::None;
+    bool bLocalWon = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UTextBlock> TitleText;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UBorder> RibbonBorder;
+
+    void ApplyTitle();
 
     UPROPERTY(Transient)
     TObjectPtr<UBorder> Card;

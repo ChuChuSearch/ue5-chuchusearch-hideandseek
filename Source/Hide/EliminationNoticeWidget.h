@@ -21,6 +21,9 @@ public:
     void AddMessage(const FString& Highlight, const FString& Message, const FString& SubText,
         const FLinearColor& BorderColor, const FLinearColor& SubColor);
 
+    // 알림을 이 위젯(화면 위 시간 바) 바로 아래에 띄운다. 없으면 정해진 높이에 띄운다.
+    void SetTopAnchor(UWidget* InAnchor) { TopAnchor = InAnchor; }
+
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -36,6 +39,10 @@ private:
     TArray<TObjectPtr<UWidget>> Entries;
 
     TArray<float> EntryAges;
+
+    TWeakObjectPtr<UWidget> TopAnchor;
+    float AppliedTop = -1.f;
+    void UpdateListTop(const FGeometry& MyGeometry);
 
     UPROPERTY(Transient)
     TObjectPtr<UObject> BoldFont;

@@ -1994,8 +1994,45 @@ void AMyPlayerController::AttachTimelineBar()
         return;
     }
 
+    // InsertChildAt is editor-only, so to place the bar right above Frame at runtime
+    // we pull off the children after Frame, add the bar, then re-add them with their slot settings.
+    struct FSavedOverlayChild
+    {
+        UWidget* Widget = nullptr;
+        FMargin Padding;
+        TEnumAsByte<EHorizontalAlignment> HAlign = HAlign_Fill;
+        TEnumAsByte<EVerticalAlignment> VAlign = VAlign_Fill;
+    };
+    TArray<FSavedOverlayChild> LaterChildren;
     const int32 FrameIndex = FrameOverlay->GetChildIndex(Frame);
-    if (UOverlaySlot* BarSlot = Cast<UOverlaySlot>(FrameOverlay->InsertChildAt(FrameIndex + 1, Bar)))
+    while (FrameOverlay->GetChildrenCount() > FrameIndex + 1)
+    {
+        UWidget* Child = FrameOverlay->GetChildAt(FrameIndex + 1);
+        FSavedOverlayChild Saved;
+        Saved.Widget = Child;
+        if (const UOverlaySlot* ChildSlot = Cast<UOverlaySlot>(Child->Slot))
+        {
+            Saved.Padding = ChildSlot->GetPadding();
+            Saved.HAlign = ChildSlot->GetHorizontalAlignment();
+            Saved.VAlign = ChildSlot->GetVerticalAlignment();
+        }
+        LaterChildren.Add(Saved);
+        FrameOverlay->RemoveChildAt(FrameIndex + 1);
+    }
+
+    UOverlaySlot* BarSlot = FrameOverlay->AddChildToOverlay(Bar);
+
+    for (const FSavedOverlayChild& Saved : LaterChildren)
+    {
+        if (UOverlaySlot* ReSlot = FrameOverlay->AddChildToOverlay(Saved.Widget))
+        {
+            ReSlot->SetPadding(Saved.Padding);
+            ReSlot->SetHorizontalAlignment(Saved.HAlign);
+            ReSlot->SetVerticalAlignment(Saved.VAlign);
+        }
+    }
+
+    if (BarSlot)
     {
         BarSlot->SetHorizontalAlignment(HAlign_Fill);
         BarSlot->SetVerticalAlignment(VAlign_Fill);

@@ -106,7 +106,7 @@ void UControlsGuideWidget::BuildTree()
     CardBox->AddChildToVerticalBox(Rows);
 
     Footer = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Footer"));
-    Footer->SetText(FText::FromString(TEXT("H 조작법 열기/닫기 · Tab 점수판 · F10 설정")));
+    Footer->SetText(FText::FromString(TEXT("H 조작법 열기/닫기 · Tab 점수판 · F1 규칙 · F10 설정")));
     Footer->SetFont(MakeFont(false, 12));
     Footer->SetColorAndOpacity(FSlateColor(LabelColor.CopyWithNewOpacity(0.6f)));
     if (UVerticalBoxSlot* S = CardBox->AddChildToVerticalBox(Footer))
@@ -185,8 +185,8 @@ void UControlsGuideWidget::RebuildRows()
     if (Footer)
     {
         Footer->SetText(FText::FromString(Role == EGuideRole::Lobby
-            ? TEXT("H 조작법 열기/닫기 · F10 설정")
-            : TEXT("H 조작법 열기/닫기 · Tab 점수판 · F10 설정")));
+            ? TEXT("H 조작법 열기/닫기 · F1 규칙 · F10 설정")
+            : TEXT("H 조작법 열기/닫기 · Tab 점수판 · F1 규칙 · F10 설정")));
     }
 
     FString Title;
@@ -202,6 +202,7 @@ void UControlsGuideWidget::RebuildRows()
         AddRow(TEXT("E"), TEXT("발판 · 역할 문 · 게시판 · 유령 구멍"));
         AddRow(TEXT("F / 우클릭"), TEXT("물체에 숨기 연습"));
         AddRow(TEXT("G"), TEXT("탈출구 안내 접기 / 펴기"));
+        AddRow(TEXT("F1"), TEXT("전체 규칙 보기"));
         AddRow(TEXT("Tab (꾹)"), TEXT("참가자 목록"));
         AddRow(TEXT("Enter"), TEXT("채팅"));
         AddRow(TEXT("ESC / F10"), TEXT("설정"));
@@ -219,6 +220,7 @@ void UControlsGuideWidget::RebuildRows()
         AddRow(TEXT("좌클릭 꾹"), TEXT("물체 부수기 (단서 찾기)"));
         AddRow(TEXT("우클릭"), TEXT("탈출구를 보고 비밀번호 입력"));
         AddRow(TEXT("G"), TEXT("탈출구 안내 접기 / 펴기"));
+        AddRow(TEXT("F1"), TEXT("전체 규칙 보기"));
         break;
 
     case EGuideRole::Seeker:
@@ -230,6 +232,7 @@ void UControlsGuideWidget::RebuildRows()
         AddRow(TEXT("좌클릭 꾹"), TEXT("조준한 물체 파괴"));
         AddRow(TEXT("우클릭"), TEXT("탈출구를 보고 비밀번호 입력"));
         AddRow(TEXT("G"), TEXT("탈출구 안내 접기 / 펴기"));
+        AddRow(TEXT("F1"), TEXT("전체 규칙 보기"));
         break;
 
     case EGuideRole::Ghost:
@@ -243,6 +246,7 @@ void UControlsGuideWidget::RebuildRows()
         AddRow(TEXT("Q / E"), TEXT("놓을 물체 회전"));
         AddRow(TEXT("R"), TEXT("물체 목록 새로고침"));
         AddRow(TEXT("V"), TEXT("다른 사람 관전 켜기/끄기"));
+        AddRow(TEXT("F1"), TEXT("전체 규칙 보기"));
         break;
 
     default:

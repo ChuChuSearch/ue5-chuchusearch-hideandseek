@@ -547,6 +547,12 @@ private:
     // G: 탈출구 안내 접기/펴기(탈출구 근처에서만)
     void ToggleEscapeGuide();
 
+    // F1: 전체 규칙서 열기/닫기(로비·게임 어디서나)
+    void ToggleRulebook();
+
+    UPROPERTY(Transient)
+    class URulebookWidget* RulebookWidget = nullptr;
+
     // ===== 점수판(게임 맵에서 Tab을 누르고 있는 동안) =====
     UPROPERTY(Transient)
     UScoreboardWidget* ScoreboardWidget = nullptr;

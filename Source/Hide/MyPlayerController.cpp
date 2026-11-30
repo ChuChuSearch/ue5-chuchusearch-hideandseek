@@ -39,6 +39,7 @@
 #include "ForcedSwapWarningWidget.h"
 #include "EscapeGuideWidget.h"
 #include "RuleTipWidget.h"
+#include "RulebookWidget.h"
 #include "SpectateHudWidget.h"
 #include "PropIconSet.h"
 #include "Components/SizeBox.h"
@@ -192,6 +193,7 @@ void AMyPlayerController::SetupInputComponent()
         InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &AMyPlayerController::ToggleSettingsMenu);
         InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AMyPlayerController::ToggleControlsGuide);
         InputComponent->BindKey(EKeys::G, IE_Pressed, this, &AMyPlayerController::ToggleEscapeGuide);
+        InputComponent->BindKey(EKeys::F1, IE_Pressed, this, &AMyPlayerController::ToggleRulebook);
         InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &AMyPlayerController::ShowScoreboard);
         InputComponent->BindKey(EKeys::Tab, IE_Released, this, &AMyPlayerController::HideScoreboard);
         InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AMyPlayerController::OnEnterPressed);
@@ -2981,11 +2983,49 @@ void AMyPlayerController::HandlePhaseChangedLocal(EGamePhase OldPhase, EGamePhas
     }
 }
 
-void AMyPlayerController::UpdateRuleTips()
+void AMyPlayerController::ToggleRulebook()
 {
-    if (!IsLocalController() || !RuleTipWidget || IsInWaitRoomMap() || !GetWorld())
+    if (!IsLocalController())
     {
         return;
+    }
+
+    if (RulebookWidget && RulebookWidget->IsInViewport())
+    {
+        RulebookWidget->RemoveFromParent();
+        return;
+    }
+
+    if (!RulebookWidget)
+    {
+        RulebookWidget = CreateWidget<URulebookWidget>(this, URulebookWidget::StaticClass());
+    }
+    if (RulebookWidget)
+    {
+        // 다른 게임 화면 위, 설정 창보다는 아래
+        RulebookWidget->AddToViewport(1150);
+    }
+}
+
+void AMyPlayerController::UpdateRuleTips()
+{
+    if (!IsLocalController() || IsInWaitRoomMap() || !GetWorld())
+    {
+        return;
+    }
+
+    // 게임 화면을 어떤 경로로 열었든(방장/참가자, 맵 이동 순서와 상관없이) 안내 카드가 화면에 있게 한다
+    if (!RuleTipWidget)
+    {
+        RuleTipWidget = CreateWidget<URuleTipWidget>(this, URuleTipWidget::StaticClass());
+    }
+    if (!RuleTipWidget)
+    {
+        return;
+    }
+    if (!RuleTipWidget->IsInViewport())
+    {
+        RuleTipWidget->AddToViewport(830);
     }
 
     AMyGameState* GS = GetWorld()->GetGameState<AMyGameState>();

@@ -8,7 +8,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
-#include "Misc/ConfigCacheIni.h"
+#include "Engine/GameInstance.h"
 #include "Styling/CoreStyle.h"
 
 namespace
@@ -16,8 +16,6 @@ namespace
     const TCHAR* BoldFontPath = TEXT("/Game/Game/Fonts/Maplestory_Bold_Font.Maplestory_Bold_Font");
     const TCHAR* LightFontPath = TEXT("/Game/Game/Fonts/Maplestory_Light_Font.Maplestory_Light_Font");
 
-    // 본 안내 기록 위치(GameUserSettings)
-    const TCHAR* ConfigSection = TEXT("Hide.RuleTips");
 
     FLinearColor Hex(uint8 R, uint8 G, uint8 B, uint8 A = 255)
     {
@@ -124,16 +122,19 @@ void URuleTipWidget::ShowTip(FName Key, const FString& Title, const FString& Bod
     }
     QueuedKeys.Add(Key);
 
-    if (bOnceEver && GConfig)
+    // 실행 중 한 번만 보여 주는 안내: 맵이 바뀌어 위젯이 새로 만들어져도 기억하도록 프로세스 전체에서 공유한다.
+    // (파일에 저장하지 않는다. 한 PC에서 서버·클라이언트를 같이 띄우면 설정 파일을 서로 덮어써서
+    //  한쪽에서만 안내가 안 나오는 일이 생긴다. 전체 규칙은 F1 규칙서에서 언제든 다시 볼 수 있다.)
+    // 에디터에서 한 프로세스로 여러 명을 띄울 때도 서로 섞이지 않게 GameInstance(플레이어 창)마다 따로 기억한다.
+    if (bOnceEver)
     {
-        bool bSeen = false;
-        GConfig->GetBool(ConfigSection, *Key.ToString(), bSeen, GGameUserSettingsIni);
-        if (bSeen)
+        static TMap<TWeakObjectPtr<UGameInstance>, TSet<FName>> ShownThisRun;
+        TSet<FName>& Shown = ShownThisRun.FindOrAdd(GetGameInstance());
+        if (Shown.Contains(Key))
         {
             return;
         }
-        GConfig->SetBool(ConfigSection, *Key.ToString(), true, GGameUserSettingsIni);
-        GConfig->Flush(false, GGameUserSettingsIni);
+        Shown.Add(Key);
     }
 
     Queue.Add({ Title, Body });

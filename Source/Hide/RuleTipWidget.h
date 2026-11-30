@@ -8,7 +8,7 @@ class UBorder;
 class UTextBlock;
 
 // 게임 중 규칙 안내 카드(화면 왼쪽 위쪽). 규칙을 처음 만나는 순간에 한 장씩 잠깐 보여 준다.
-// - bOnceEver: 한 번 본 안내는 GameUserSettings에 기록해 다음 실행에도 다시 띄우지 않는다.
+// - bOnceEver: 게임을 켜 둔 동안 한 번만(판이 바뀌어도 다시 안 뜬다). 전체 규칙은 F1 규칙서에 있다.
 // - 아니면 이번 판에서 한 번만(새 판이 시작되면 ResetForNewGame으로 다시 보일 수 있다).
 // 여러 장이 한꺼번에 오면 줄을 세워 차례로 보여 준다.
 UCLASS()

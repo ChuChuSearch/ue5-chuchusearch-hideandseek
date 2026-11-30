@@ -21,8 +21,9 @@ public:
     void AddMessage(const FString& Highlight, const FString& Message, const FString& SubText,
         const FLinearColor& BorderColor, const FLinearColor& SubColor);
 
-    // 알림을 이 위젯(화면 위 시간 바) 바로 아래에 띄운다. 없으면 정해진 높이에 띄운다.
-    void SetTopAnchor(UWidget* InAnchor) { TopAnchor = InAnchor; }
+    // 알림을 이 위젯들(화면 위 시간 바, 강제 교체 경고 카드) 중 화면에 보이는 것의 가장 아래 끝 밑에 띄운다.
+    // 둘 다 없으면 정해진 높이에 띄운다.
+    void SetTopAnchors(UWidget* InPrimary, UWidget* InSecondary) { TopAnchors[0] = InPrimary; TopAnchors[1] = InSecondary; }
 
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -40,7 +41,7 @@ private:
 
     TArray<float> EntryAges;
 
-    TWeakObjectPtr<UWidget> TopAnchor;
+    TWeakObjectPtr<UWidget> TopAnchors[2];
     float AppliedTop = -1.f;
     void UpdateListTop(const FGeometry& MyGeometry);
 

@@ -26,6 +26,7 @@
 #include "Engine/Texture2D.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Sound/SoundBase.h"
 #include "Styling/CoreStyle.h"
@@ -67,6 +68,9 @@ namespace
     const FLinearColor JoinFill = Hex(96, 156, 236);
     const FLinearColor JoinHover = Hex(128, 178, 246);
     const FLinearColor JoinLine = Hex(52, 104, 190);
+    const FLinearColor QuitFill = Hex(150, 140, 156);
+    const FLinearColor QuitHover = Hex(176, 166, 182);
+    const FLinearColor QuitLine = Hex(96, 86, 104);
 
     constexpr float CardWidth = 520.f;
 
@@ -326,6 +330,20 @@ void UTitleWidget::BuildTree()
     AddRow(HostHelpBox, 6.f);
     SetHostHelpOpen(false);
 
+    // ----- 오른쪽 아래: 게임 종료 -----
+    UButton* QuitButton = MakeButton(TEXT("QuitButton"), TEXT("게임 종료"), QuitFill, QuitHover, QuitLine);
+    QuitButton->OnClicked.AddDynamic(this, &UTitleWidget::OnQuitClicked);
+    USizeBox* QuitSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("QuitSize"));
+    QuitSize->SetWidthOverride(170.f);
+    QuitSize->SetContent(QuitButton);
+    if (UCanvasPanelSlot* S = Root->AddChildToCanvas(QuitSize))
+    {
+        S->SetAnchors(FAnchors(1.f, 1.f));
+        S->SetAlignment(FVector2D(1.0, 1.0));
+        S->SetPosition(FVector2D(-40.f, -36.f));
+        S->SetAutoSize(true);
+    }
+
     // 지난번에 쓴 닉네임 / 주소 채우기(같은 실행 중에는 로컬 플레이어에 기억된 닉네임이 우선)
     FString SavedNick;
     FString SavedAddress;
@@ -547,4 +565,11 @@ void UTitleWidget::SetHostHelpOpen(bool bOpen)
 void UTitleWidget::OnHostHelpClicked()
 {
     SetHostHelpOpen(!bHostHelpOpen);
+}
+
+void UTitleWidget::OnQuitClicked()
+{
+    // 접속 중이어도 그냥 끈다(이동 중이면 엔진이 정리한다)
+    APlayerController* PC = GetOwningPlayer();
+    UKismetSystemLibrary::QuitGame(this, PC, EQuitPreference::Quit, false);
 }

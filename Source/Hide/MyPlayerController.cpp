@@ -36,6 +36,7 @@
 #include "LobbySettingsWidget.h"
 #include "ReconnectWaitWidget.h"
 #include "SeekerBlindWidget.h"
+#include "ForcedSwapWarningWidget.h"
 #include "SpectateHudWidget.h"
 #include "PropIconSet.h"
 #include "Components/SizeBox.h"
@@ -361,11 +362,17 @@ UEliminationNoticeWidget* AMyPlayerController::EnsureNoticeWidget()
     }
     if (EliminationNoticeWidget)
     {
-        // 위쪽 시간 바(프레임 + 팀 이름 + 시간 + 타임라인 바를 담은 Overlay) 바로 아래에 띄운다
-        const UWidget* Frame = GameRoomWidgetInstance ? GameRoomWidgetInstance->GetWidgetFromName(TEXT("TimeBar")) : nullptr;
-        EliminationNoticeWidget->SetTopAnchor(Frame ? Frame->GetParent() : nullptr);
+        // 위쪽 시간 바 바로 아래에, 강제 교체 경고가 떠 있으면 그 아래에 띄운다
+        EliminationNoticeWidget->SetTopAnchors(GetTopTimeBarWidget(),
+            ForcedSwapWarningWidget ? ForcedSwapWarningWidget->GetCardWidget() : nullptr);
     }
     return EliminationNoticeWidget;
+}
+
+UWidget* AMyPlayerController::GetTopTimeBarWidget() const
+{
+    const UWidget* Frame = GameRoomWidgetInstance ? GameRoomWidgetInstance->GetWidgetFromName(TEXT("TimeBar")) : nullptr;
+    return Frame ? Frame->GetParent() : nullptr;
 }
 
 void AMyPlayerController::ClientShowEliminationNotice_Implementation(const FString& RunnerName, int32 RemainingRunners)
@@ -1956,6 +1963,20 @@ void AMyPlayerController::ShowGameRoomUI()
         }
     }
 
+    // 강제 교체 예고/경고(1페이즈 끝 무렵 ~ 강제 교체 단계에만 보인다)
+    if (!ForcedSwapWarningWidget)
+    {
+        ForcedSwapWarningWidget = CreateWidget<UForcedSwapWarningWidget>(this, UForcedSwapWarningWidget::StaticClass());
+        if (ForcedSwapWarningWidget)
+        {
+            ForcedSwapWarningWidget->AddToViewport(840);
+        }
+    }
+    if (ForcedSwapWarningWidget)
+    {
+        ForcedSwapWarningWidget->SetTopAnchor(GetTopTimeBarWidget());
+    }
+
     if (!CrosshairWidget)
     {
         CrosshairWidget = CreateWidget<UCrosshairWidget>(this, UCrosshairWidget::StaticClass());
@@ -2090,6 +2111,12 @@ void AMyPlayerController::CloseGameRoomUI()
     {
         SeekerBlindWidget->RemoveFromParent();
         SeekerBlindWidget = nullptr;
+    }
+
+    if (ForcedSwapWarningWidget)
+    {
+        ForcedSwapWarningWidget->RemoveFromParent();
+        ForcedSwapWarningWidget = nullptr;
     }
 }
 
@@ -2659,6 +2686,12 @@ void AMyPlayerController::ClientSetForcedSwapWarning_Implementation(bool bShowWa
     if (!IsLocalController())
     {
         return;
+    }
+
+    // 경고 카드(C++)에 "지금 물체를 옮겨야 함"을 알려 준다. 카드는 단계에 맞춰 스스로 켜고 끈다.
+    if (ForcedSwapWarningWidget)
+    {
+        ForcedSwapWarningWidget->SetMustMove(bShowWarning);
     }
 
     if (!GameRoomWidgetInstance)

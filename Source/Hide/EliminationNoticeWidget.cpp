@@ -165,18 +165,26 @@ void UEliminationNoticeWidget::UpdateListTop(const FGeometry& MyGeometry)
         return;
     }
 
-    // 시간 바가 화면에 있으면 그 아래 끝 + 간격. 해상도/화면 비율이 바뀌어도 따라간다.
-    float Top = TopOffset;
-    const UWidget* Anchor = TopAnchor.Get();
-    if (Anchor && Anchor->IsVisible())
+    // 시간 바(와 강제 교체 경고)가 화면에 있으면 그 아래 끝 + 간격. 해상도/화면 비율이 바뀌어도 따라간다.
+    float Top = -1.f;
+    for (const TWeakObjectPtr<UWidget>& AnchorPtr : TopAnchors)
     {
+        const UWidget* Anchor = AnchorPtr.Get();
+        if (!Anchor || !Anchor->IsVisible())
+        {
+            continue;
+        }
         const FGeometry& AnchorGeometry = Anchor->GetCachedGeometry();
         const FVector2D AnchorSize = AnchorGeometry.GetLocalSize();
         if (AnchorSize.Y > 1.f)
         {
             const FVector2D Bottom = AnchorGeometry.LocalToAbsolute(FVector2D(0.f, AnchorSize.Y));
-            Top = MyGeometry.AbsoluteToLocal(Bottom).Y + AnchorGap;
+            Top = FMath::Max(Top, static_cast<float>(MyGeometry.AbsoluteToLocal(Bottom).Y) + AnchorGap);
         }
+    }
+    if (Top < 0.f)
+    {
+        Top = TopOffset;
     }
 
     if (FMath::Abs(Top - AppliedTop) > 0.5f)

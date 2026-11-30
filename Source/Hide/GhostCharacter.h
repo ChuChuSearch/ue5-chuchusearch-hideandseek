@@ -74,6 +74,30 @@ protected:
     void StartLocalCooldownPrediction();
 
 protected:
+    // ===== 유령 모습 =====
+    // 로우폴리 천 유령(마네킹 대신 보인다). 다른 유령에게만 보이고 내 화면(1인칭)에서는 안 보인다.
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ghost|Look")
+    TObjectPtr<UStaticMeshComponent> GhostBody;
+
+    // 몸이 위아래로 둥실거리는 폭(cm)과 빠르기
+    UPROPERTY(EditDefaultsOnly, Category = "Ghost|Look", meta = (ClampMin = "0.0"))
+    float BobHeight = 5.f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Ghost|Look", meta = (ClampMin = "0.0"))
+    float BobSpeed = 2.2f;
+
+    // 최고 속도로 날 때 앞으로 기우는 각도
+    UPROPERTY(EditDefaultsOnly, Category = "Ghost|Look", meta = (ClampMin = "0.0", ClampMax = "45.0"))
+    float MoveLeanDegrees = 14.f;
+
+    // 캡슐 바닥에서 몸을 띄우는 높이
+    UPROPERTY(EditDefaultsOnly, Category = "Ghost|Look")
+    float BodyHoverHeight = 12.f;
+
+    void UpdateGhostBodyMotion(float DeltaSeconds);
+    float BobTime = 0.f;
+    float CurrentLean = 0.f;
+
     UPROPERTY(EditDefaultsOnly, Category = "Ghost|Placement")
     TSubclassOf<AGhostPlacementPreview> PlacementPreviewClass = nullptr;
 

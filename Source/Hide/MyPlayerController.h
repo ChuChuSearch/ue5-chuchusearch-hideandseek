@@ -395,6 +395,13 @@ private:
     UPROPERTY(Transient)
     class USeekerBlindWidget* SeekerBlindWidget = nullptr;
 
+    // 강제 교체 예고/경고 카드(시간 바 아래)
+    UPROPERTY(Transient)
+    class UForcedSwapWarningWidget* ForcedSwapWarningWidget = nullptr;
+
+    // 위쪽 시간 바(프레임 + 팀 이름 + 시간 + 타임라인 바를 담은 Overlay). 알림을 이 아래에 띄운다.
+    UWidget* GetTopTimeBarWidget() const;
+
     // ===== 페이즈 소리 / 배경음 (각 클라 로컬에서만 재생) =====
     UPROPERTY(EditDefaultsOnly, Category = "Sound|Music")
     USoundBase* WaitRoomMusic = nullptr;

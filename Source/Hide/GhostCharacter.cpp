@@ -9,6 +9,9 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
@@ -32,6 +35,26 @@ AGhostCharacter::AGhostCharacter()
     bAlwaysRelevant = false;
     NetUpdateFrequency = 33.f;
     MinNetUpdateFrequency = 15.f;
+
+    // 로우폴리 천 유령. 바닥이 캡슐 아래쪽, 앞이 +X(캐릭터 앞)인 메시다.
+    GhostBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GhostBody"));
+    GhostBody->SetupAttachment(GetCapsuleComponent());
+    GhostBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GhostBody->SetGenerateOverlapEvents(false);
+    GhostBody->SetCanEverAffectNavigation(false);
+    GhostBody->SetOwnerNoSee(true);
+    GhostBody->SetCastShadow(false);
+    GhostBody->SetRelativeLocation(FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + BodyHoverHeight));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> GhostMesh(TEXT("/Game/Game/Characters/Ghost/SM_Ghost_Cloth.SM_Ghost_Cloth"));
+    if (GhostMesh.Succeeded())
+    {
+        GhostBody->SetStaticMesh(GhostMesh.Object);
+    }
+
+    // 기본 마네킹은 쓰지 않는다
+    GetMesh()->SetVisibility(false);
+    GetMesh()->SetComponentTickEnabled(false);
+    GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 }
 
 void AGhostCharacter::BeginPlay()
@@ -39,6 +62,17 @@ void AGhostCharacter::BeginPlay()
     Super::BeginPlay();
 
     GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+
+    // 블루프린트가 마네킹을 켜 두었어도 천 유령이 있으면 마네킹은 숨긴다
+    if (GhostBody && GhostBody->GetStaticMesh())
+    {
+        GetMesh()->SetVisibility(false);
+        GetMesh()->SetComponentTickEnabled(false);
+    }
+
+    // 여러 유령이 똑같이 둥실거리지 않게 시작 박자를 흩는다
+    BobTime = FMath::FRandRange(0.f, 6.28f);
+
     RefreshLocalGhostVisibility();
 }
 
@@ -46,11 +80,42 @@ void AGhostCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
+    UpdateGhostBodyMotion(DeltaSeconds);
+
     if (IsLocallyControlled() && bPlacementMode)
     {
         UpdatePlacementRotation(DeltaSeconds);
         UpdatePlacementPreview();
     }
+}
+
+void AGhostCharacter::UpdateGhostBodyMotion(float DeltaSeconds)
+{
+    // 보이는 모습만 바꾸는 것이라 서버(전용)나 내 화면(1인칭이라 내 몸은 안 보임)에서는 하지 않는다
+    if (!GhostBody || GetNetMode() == NM_DedicatedServer || IsLocallyControlled() || IsHidden())
+    {
+        return;
+    }
+
+    BobTime += DeltaSeconds * BobSpeed;
+    if (BobTime > 1000.f)
+    {
+        BobTime -= 2.f * PI * 100.f;
+    }
+
+    // 나는 방향으로 살짝 기울고, 멈추면 천천히 바로 선다
+    const FVector Velocity = GetVelocity();
+    const float ForwardSpeed = FVector::DotProduct(Velocity, GetActorForwardVector());
+    const float MaxSpeed = FMath::Max(1.f, GetCharacterMovement()->GetMaxSpeed());
+    const float TargetLean = FMath::Clamp(ForwardSpeed / MaxSpeed, -1.f, 1.f) * MoveLeanDegrees;
+    CurrentLean = FMath::FInterpTo(CurrentLean, TargetLean, DeltaSeconds, 6.f);
+
+    const float BaseZ = -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + BodyHoverHeight;
+    const float Bob = FMath::Sin(BobTime) * BobHeight;
+    const float Sway = FMath::Sin(BobTime * 0.5f) * 3.f;
+    GhostBody->SetRelativeLocationAndRotation(
+        FVector(0.f, 0.f, BaseZ + Bob),
+        FRotator(-CurrentLean, 0.f, Sway));
 }
 
 void AGhostCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -512,21 +577,11 @@ void AGhostCharacter::ServerRequestPlaceRespawnProp_Implementation(int32 Respawn
         }
     }
 
-    FRespawnPropInfo Info;
-    if (!GS->ConsumeRespawnEntry(RespawnIndex, Info))
-    {
-        return;
-    }
-
-    if (!Info.PropClass)
-    {
-        return;
-    }
-
-    // 바닥 위인지 서버도 다시 체크
+    // 바닥 위인지 서버도 다시 체크. 후보를 꺼내기 전에 검사해야 실패해도 후보가 사라지지 않는다.
+    // 놓을 위치는 물체 높이의 절반만큼 바닥 위라서, 큰 물체도 바닥에 닿도록 넉넉히 아래까지 본다.
     FHitResult GroundHit;
     const FVector TraceStart = Location + FVector(0.f, 0.f, 100.f);
-    const FVector TraceEnd = Location - FVector(0.f, 0.f, 300.f);
+    const FVector TraceEnd = Location - FVector(0.f, 0.f, 1000.f);
 
     FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(GhostPlacementGroundTrace), false);
     TraceParams.AddIgnoredActor(this);
@@ -540,6 +595,17 @@ void AGhostCharacter::ServerRequestPlaceRespawnProp_Implementation(int32 Respawn
     );
 
     if (!bGroundHit || GroundHit.ImpactNormal.Z < 0.75f)
+    {
+        return;
+    }
+
+    FRespawnPropInfo Info;
+    if (!GS->ConsumeRespawnEntry(RespawnIndex, Info))
+    {
+        return;
+    }
+
+    if (!Info.PropClass)
     {
         return;
     }

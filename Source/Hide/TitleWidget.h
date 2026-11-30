@@ -47,6 +47,10 @@ private:
     UFUNCTION()
     void OnJoinClicked();
 
+    // 오른쪽 아래 "게임 종료"
+    UFUNCTION()
+    void OnQuitClicked();
+
     // 접속 중 "취소"
     void CancelConnect();
     void SetJoinButtonLabel(const FString& Label);

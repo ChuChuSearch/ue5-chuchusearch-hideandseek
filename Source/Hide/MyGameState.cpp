@@ -301,7 +301,7 @@ void AMyGameState::BuildPositionedClueNumbers(
     }
 }
 
-void AMyGameState::SetGameResult_Server(EFinalRole WinningRole)
+void AMyGameState::SetGameResult_Server(EFinalRole WinningRole, EGameEndReason Reason)
 {
     if (!HasAuthority())
     {
@@ -309,6 +309,7 @@ void AMyGameState::SetGameResult_Server(EFinalRole WinningRole)
     }
 
     GameResult.WinningRole = WinningRole;
+    GameResult.Reason = Reason;
     ++GameResult.Serial;
     ForceNetUpdate();
 }

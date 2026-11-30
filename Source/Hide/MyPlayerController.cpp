@@ -38,6 +38,7 @@
 #include "SeekerBlindWidget.h"
 #include "ForcedSwapWarningWidget.h"
 #include "EscapeGuideWidget.h"
+#include "RuleTipWidget.h"
 #include "SpectateHudWidget.h"
 #include "PropIconSet.h"
 #include "Components/SizeBox.h"
@@ -775,6 +776,7 @@ void AMyPlayerController::PlayerTick(float DeltaTime)
     }
 
     UpdatePhaseSounds();
+    UpdateRuleTips();
     UpdateControlsGuide();
     UpdateClueCheat();
 
@@ -2013,6 +2015,16 @@ void AMyPlayerController::ShowGameRoomUI()
     // 탈출구 가까이 가면 규칙과 입력 방법을 알려 준다
     EnsureEscapeGuide(false);
 
+    // 규칙을 처음 만날 때 알려 주는 안내 카드
+    if (!RuleTipWidget)
+    {
+        RuleTipWidget = CreateWidget<URuleTipWidget>(this, URuleTipWidget::StaticClass());
+    }
+    if (RuleTipWidget && !RuleTipWidget->IsInViewport())
+    {
+        RuleTipWidget->AddToViewport(830);
+    }
+
     if (!CrosshairWidget)
     {
         CrosshairWidget = CreateWidget<UCrosshairWidget>(this, UCrosshairWidget::StaticClass());
@@ -2894,6 +2906,17 @@ void AMyPlayerController::UpdatePhaseSounds()
         HandlePhaseChangedLocal(OldPhase, Phase);
     }
 
+    // 숨는 시간 마지막 3·2·1: 술래가 풀려나는 순간을 모두에게 알린다(0이 되면 페이즈 시작 호루라기)
+    if (Phase == EGamePhase::HideTime && HideTimeCountdownSeconds > 0)
+    {
+        const int32 Second = FMath::CeilToInt(static_cast<float>(GS->GetPhaseRemainingSeconds()));
+        if (Second > 0 && Second <= HideTimeCountdownSeconds && Second != LastTickSecond)
+        {
+            LastTickSecond = Second;
+            PlayUISound(CountdownBeepSound.LoadSynchronous());
+        }
+    }
+
     // 경기 종료 직전(피버 마지막 N초) 1초마다 똑딱
     if (Phase == EGamePhase::FeverTime && LastSecondsTickSound && LastSecondsTickCount > 0)
     {
@@ -2955,6 +2978,119 @@ void AMyPlayerController::HandlePhaseChangedLocal(EGamePhase OldPhase, EGamePhas
 
     default:
         break;
+    }
+}
+
+void AMyPlayerController::UpdateRuleTips()
+{
+    if (!IsLocalController() || !RuleTipWidget || IsInWaitRoomMap() || !GetWorld())
+    {
+        return;
+    }
+
+    AMyGameState* GS = GetWorld()->GetGameState<AMyGameState>();
+    if (!GS)
+    {
+        return;
+    }
+
+    // 새 판이면 판마다 한 번씩 보여 주는 안내를 다시 보일 수 있게
+    if (LastTipGameState.Get() != GS)
+    {
+        LastTipGameState = GS;
+        RuleTipWidget->ResetForNewGame();
+    }
+
+    const EGamePhase Phase = GS->GetGamePhase();
+    if (Phase == EGamePhase::None || Phase == EGamePhase::Ended)
+    {
+        return;
+    }
+
+    // 유령
+    if (Cast<AGhostCharacter>(GetPawn()))
+    {
+        RuleTipWidget->ShowTip(TEXT("Ghost"), TEXT("유령이 됐어요"),
+            TEXT("살아 있는 사람에게는 내 모습이 안 보여요.\n")
+            TEXT("부서진 물체를 가짜로 놓아 술래를 속이세요.\n")
+            TEXT("술래가 가짜 물체를 부수면 점수를 얻어요.\n")
+            TEXT("놓기·목록 바꾸기는 10초마다 할 수 있어요."), true);
+        return;
+    }
+
+    const AMyCharacter* Char = Cast<AMyCharacter>(GetPawn());
+    if (!Char || Char->IsEliminated())
+    {
+        return;
+    }
+
+    // 단서를 처음 주웠을 때(술래도 주울 수 있다)
+    if (const AMyPlayerState* MPS = GetPlayerState<AMyPlayerState>())
+    {
+        if (MPS->GetCollectedClueCount() > 0)
+        {
+            RuleTipWidget->ShowTip(TEXT("ClueShared"), TEXT("단서를 주웠어요"),
+                TEXT("주운 숫자는 아래 칸의 맞는 자리에 보여요.\n")
+                TEXT("단서는 그 자리에 남아서 다른 사람도 주울 수 있어요.\n")
+                TEXT("숫자 3개를 순서대로 탈출구에 입력하면 이겨요."), true);
+        }
+    }
+
+    if (Char->IsSeeker())
+    {
+        RuleTipWidget->ShowTip(TEXT("SeekerGoal"), TEXT("술래 목표"),
+            TEXT("시간 안에 러너를 모두 찾아 탈락시키세요.\n")
+            TEXT("러너는 마법에 2번 맞으면 탈락해요.\n")
+            TEXT("마법은 맞은 물체를 바로 부숴요. 빈 물체여도 벌칙은 없어요.\n")
+            TEXT("단서를 모아 탈출구 비밀번호를 풀어도 이겨요."), true);
+
+        if (Phase == EGamePhase::FeverTime)
+        {
+            RuleTipWidget->ShowTip(TEXT("FeverSeeker"), TEXT("피버 타임!"),
+                TEXT("10초마다 러너가 숨은 자리에서 호루라기가 울려요.\n")
+                TEXT("소리를 따라가 찾으세요!\n")
+                TEXT("이번 시간이 끝나면 러너 팀이 이겨요."), true);
+        }
+        return;
+    }
+
+    // ----- 러너 -----
+    RuleTipWidget->ShowTip(TEXT("RunnerGoal"), TEXT("러너 목표"),
+        TEXT("물체를 부숴 숨겨진 단서 3개를 찾고,\n")
+        TEXT("탈출구에서 비밀번호를 풀면 승리!\n")
+        TEXT("시간이 끝날 때까지 살아남아도 승리예요.\n")
+        TEXT("좌클릭을 꾹 누르면 물체를 부술 수 있어요."), true);
+
+    RuleTipWidget->ShowTip(TEXT("RunnerHearts"), TEXT("하트는 2개"),
+        TEXT("술래 마법에 2번 맞으면 유령이 돼요.\n")
+        TEXT("물체에 숨어 있다가 맞으면 물체가 부서지고 하트도 줄어요.\n")
+        TEXT("사람 모습으로 걸으면 술래에게 발소리가 들려요."), true);
+
+    // 강제 교체는 판마다 미리 알려 준다: 숨는 시간에 처음 숨었을 때, 늦어도 1페이즈가 시작될 때
+    if ((Phase == EGamePhase::HideTime && Char->IsPossessing()) || Phase == EGamePhase::Phase1)
+    {
+        int32 SwapSeconds = 0;
+        for (const FPhaseTimelineEntry& Entry : GS->GetPhaseTimeline())
+        {
+            if (Entry.Phase == EGamePhase::ForcedSwap)
+            {
+                SwapSeconds = FMath::RoundToInt(Entry.DurationSeconds);
+            }
+        }
+        const FString MoveLine = SwapSeconds > 0
+            ? FString::Printf(TEXT("1페이즈가 끝나면 %d초 안에 다른 물체로 옮겨야 해요.\n"), SwapSeconds)
+            : FString(TEXT("1페이즈가 끝나면 다른 물체로 옮겨야 해요.\n"));
+        RuleTipWidget->ShowTip(TEXT("ForcedSwapAhead"), TEXT("미리 알아 두세요: 강제 교체"),
+            FString(TEXT("숨는 시간·1페이즈에 숨은 물체는 2페이즈에 다시 못 써요.\n"))
+            + MoveLine
+            + TEXT("피버 타임부터는 다시 쓸 수 있어요."), false);
+    }
+
+    if (Phase == EGamePhase::FeverTime)
+    {
+        RuleTipWidget->ShowTip(TEXT("FeverRunner"), TEXT("피버 타임!"),
+            TEXT("10초마다 모든 러너 자리에서 호루라기가 울려요.\n")
+            TEXT("끝까지 버티면 러너 팀 승리!"), true);
     }
 }
 

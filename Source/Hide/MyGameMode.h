@@ -48,13 +48,13 @@ public:
     // 모든 플레이어 화면에 탈락 알림. 실제 탈락 순간에 한 번만 호출(재접속 시 유령 전환에서는 호출 안 함)
     void BroadcastEliminationNotice(const AMyCharacter* EliminatedRunner) const;
     void HandleCodeVictory(EFinalRole WinningRole);
-    void EndGameWithWinner(EFinalRole WinningRole);
+    void EndGameWithWinner(EFinalRole WinningRole, EGameEndReason Reason = EGameEndReason::Unknown);
 
     // 결과 화면에서 방장이 "바로 대기실로"를 누른 경우. 게임이 끝났고 요청자가 방장일 때만 이동한다.
     void RequestReturnToWaitRoom(APlayerController* Requester);
 
     // 탈락으로 게임이 끝날 때 탈락 소리/화면 효과를 볼 수 있게 결과를 잠깐 늦춘다
-    void EndGameWithWinnerDelayed(EFinalRole WinningRole, float DelaySeconds);
+    void EndGameWithWinnerDelayed(EFinalRole WinningRole, float DelaySeconds, EGameEndReason Reason = EGameEndReason::Unknown);
     void RegisterPhase1PossessedProp(APropBase* Prop);
     bool IsPhase1PossessedProp(const APropBase* Prop) const;
 
@@ -182,6 +182,7 @@ protected:
     // 결과 대기 중에는 다른 종료(시간 만료 등)가 끼어들지 않게 막는다
     bool bResultPending = false;
     EFinalRole PendingWinner = EFinalRole::Seeker;
+    EGameEndReason PendingReason = EGameEndReason::Unknown;
     void FinishPendingResult();
     FTimerHandle TH_ReturnToWaitRoom;
     bool bReturningToWaitRoom = false;

@@ -183,6 +183,21 @@ public:
 
 private:
 
+    // ===== 발소리 =====
+    // 사람 모습으로 땅 위를 걸을 때 일정 거리마다 발소리를 낸다. 모든 화면에서 각자 재생(복제된 이동 속도 사용).
+    // 물체에 숨어 있거나 탈락했으면 내지 않는다.
+    void TickFootsteps();
+
+    FTimerHandle TH_Footsteps;
+    float FootstepDistance = 0.f;
+    int32 LastFootstepIndex = -1;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<USoundBase>> FootstepSounds;
+
+    UPROPERTY(Transient)
+    TObjectPtr<USoundAttenuation> FootstepAttenuation;
+
     UFUNCTION(Server, Reliable)
     void ServerReleaseProp();
 

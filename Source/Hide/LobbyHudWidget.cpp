@@ -20,6 +20,8 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/Pawn.h"
 #include "Styling/CoreStyle.h"
@@ -411,10 +413,24 @@ void ULobbyHudWidget::UpdateCountdown()
     if (Remain < 0.f)
     {
         CountdownText->SetVisibility(ESlateVisibility::Collapsed);
+        LastCountdownSecs = -1;
         return;
     }
 
     const int32 Secs = FMath::CeilToInt(Remain);
+
+    // 숫자가 바뀔 때마다 3·2·1은 삑, 0(출발!)은 높은 화음
+    if (Secs != LastCountdownSecs)
+    {
+        LastCountdownSecs = Secs;
+        static const TCHAR* BeepPath = TEXT("/Game/Game/Sounds/Phase/SFX_Countdown_Beep.SFX_Countdown_Beep");
+        static const TCHAR* GoPath = TEXT("/Game/Game/Sounds/Phase/SFX_Countdown_Go.SFX_Countdown_Go");
+        if (USoundBase* Sound = LoadObject<USoundBase>(nullptr, Secs > 0 ? BeepPath : GoPath))
+        {
+            UGameplayStatics::PlaySound2D(this, Sound);
+        }
+    }
+
     CountdownText->SetText(FText::FromString(Secs > 0 ? FString::Printf(TEXT("출발까지 %d"), Secs) : TEXT("출발!")));
     CountdownText->SetVisibility(ESlateVisibility::HitTestInvisible);
 }

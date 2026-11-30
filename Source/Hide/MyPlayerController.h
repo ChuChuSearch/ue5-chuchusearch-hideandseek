@@ -403,6 +403,14 @@ private:
     UPROPERTY(Transient)
     class UEscapeGuideWidget* EscapeGuideWidget = nullptr;
 
+    // 게임 중 규칙을 처음 만나는 순간에 띄우는 안내 카드(화면 왼쪽 위쪽)
+    UPROPERTY(Transient)
+    class URuleTipWidget* RuleTipWidget = nullptr;
+
+    // 역할·단계·상태를 보고 지금 알려 줄 규칙 안내를 고른다
+    void UpdateRuleTips();
+    TWeakObjectPtr<class AMyGameState> LastTipGameState;
+
     // 탈출구 안내를 만들어 화면에 둔다(bPractice: 로비 연습용 문구)
     void EnsureEscapeGuide(bool bPractice);
 
@@ -422,6 +430,14 @@ private:
 
     UPROPERTY(EditDefaultsOnly, Category = "Sound|Music")
     USoundBase* FeverMusic = nullptr;
+
+    // 카운트다운 3·2·1 삑(숨는 시간 끝, 로비 출발과 같은 소리)
+    UPROPERTY(EditDefaultsOnly, Category = "Sound|Phase")
+    TSoftObjectPtr<USoundBase> CountdownBeepSound = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Game/Sounds/Phase/SFX_Countdown_Beep.SFX_Countdown_Beep")));
+
+    // 숨는 시간이 끝나기 이 초 전부터 1초마다 삑
+    UPROPERTY(EditDefaultsOnly, Category = "Sound|Phase", meta = (ClampMin = "0"))
+    int32 HideTimeCountdownSeconds = 3;
 
     // 게임 중 배경음(숨는 시간/페이즈/피버) 음량. 0.25일 때는 로비(최종 2.0)의 1/8이라 효과음에 묻혀 거의 안 들렸다.
     UPROPERTY(EditDefaultsOnly, Category = "Sound|Music", meta = (ClampMin = "0.0"))

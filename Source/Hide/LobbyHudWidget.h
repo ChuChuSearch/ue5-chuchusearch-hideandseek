@@ -75,6 +75,9 @@ private:
 
     float DeviceScanRemain = 0.f;
 
+    // 출발 카운트다운: 마지막으로 소리 낸 숫자(3·2·1은 삑, 0은 출발 소리). -1이면 카운트다운 중이 아님.
+    int32 LastCountdownSecs = -1;
+
     UPROPERTY(Transient)
     TObjectPtr<UBorder> HintBox;
 

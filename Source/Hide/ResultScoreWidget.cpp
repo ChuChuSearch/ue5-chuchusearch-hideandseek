@@ -12,6 +12,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "GameFramework/GameStateBase.h"
+#include "MyGameState.h"
 #include "GameFramework/PlayerController.h"
 #include "Styling/CoreStyle.h"
 
@@ -267,6 +268,36 @@ bool UResultScoreWidget::TryBuildContent()
     AssignTitles(Entries);
 
     Body->ClearChildren();
+
+    // 왜 끝났는지(시간 만료, 러너 전멸, 비밀번호 해제 등)
+    {
+        const AMyGameState* EndGS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr;
+        const EGameEndReason Reason = EndGS ? EndGS->GetGameEndReason() : EGameEndReason::Unknown;
+        const bool bRunnersWon = WinningRole == EFinalRole::Runner;
+        FString ReasonLine;
+        switch (Reason)
+        {
+        case EGameEndReason::AllRunnersOut: ReasonLine = TEXT("술래 팀이 러너를 모두 찾아냈어요!"); break;
+        case EGameEndReason::TimeUp:        ReasonLine = TEXT("러너 팀이 끝까지 버텨 냈어요! (시간 종료)"); break;
+        case EGameEndReason::CodeSolved:    ReasonLine = bRunnersWon ? TEXT("러너 팀이 탈출구 비밀번호를 풀었어요!") : TEXT("술래 팀이 탈출구 비밀번호를 풀었어요!"); break;
+        case EGameEndReason::RunnerExit:    ReasonLine = TEXT("러너 팀이 단서를 모아 탈출했어요!"); break;
+        case EGameEndReason::TeamLeft:      ReasonLine = TEXT("상대 팀이 모두 나가서 게임이 끝났어요."); break;
+        default: break;
+        }
+        if (!ReasonLine.IsEmpty())
+        {
+            UTextBlock* ReasonText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+            ReasonText->SetText(FText::FromString(ReasonLine));
+            ReasonText->SetFont(MakeFont(true, 17));
+            ReasonText->SetColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(90, 70, 60))));
+            ReasonText->SetJustification(ETextJustify::Center);
+            if (UVerticalBoxSlot* S = Body->AddChildToVerticalBox(ReasonText))
+            {
+                S->SetHorizontalAlignment(HAlign_Center);
+                S->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
+            }
+        }
+    }
 
     // MVP: 점수가 가장 높은 사람(같으면 이긴 팀, 그다음 이름 순)
     const FResultEntry* Mvp = nullptr;

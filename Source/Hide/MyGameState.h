@@ -47,6 +47,18 @@ public:
     FTransform Transform;
 };
 
+// 게임이 왜 끝났는지(결과 화면에 이유를 보여 준다)
+UENUM()
+enum class EGameEndReason : uint8
+{
+    Unknown,
+    AllRunnersOut,  // 러너 전멸
+    TimeUp,         // 피버 타임까지 버팀
+    CodeSolved,     // 탈출구 비밀번호 해제
+    RunnerExit,     // 단서를 모아 탈출
+    TeamLeft,       // 상대 팀이 모두 나감
+};
+
 USTRUCT()
 struct FReplicatedGameResult
 {
@@ -54,6 +66,9 @@ struct FReplicatedGameResult
 
     UPROPERTY()
     EFinalRole WinningRole = EFinalRole::None;
+
+    UPROPERTY()
+    EGameEndReason Reason = EGameEndReason::Unknown;
 
     UPROPERTY()
     int32 Serial = 0;
@@ -148,7 +163,9 @@ public:
     // 서버 전용(ClueNumbers는 클라이언트에 복제되지 않음).
     void BuildPositionedClueNumbers(const TArray<int32>& CollectedClueNumbers, TArray<int32>& OutPositionedClues) const;
     int32 GetPasswordCodeLength() const { return PasswordCodeLength; }
-    void SetGameResult_Server(EFinalRole WinningRole);
+    void SetGameResult_Server(EFinalRole WinningRole, EGameEndReason Reason = EGameEndReason::Unknown);
+
+    EGameEndReason GetGameEndReason() const { return GameResult.Reason; }
 
     // 치트(테스트용, 서버 전용): 단서가 배치된 프롭(아직 남아 있는 것)과 비밀번호 정답(자리 순서)
     void GetClueCheatInfo_Server(TArray<APropBase*>& OutClueProps, TArray<int32>& OutCode) const;

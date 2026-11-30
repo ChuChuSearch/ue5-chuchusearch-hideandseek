@@ -430,6 +430,23 @@ void AMyCharacter::BeginPlay()
 {
     Super::BeginPlay();
 
+    // 발소리(소리를 내는 화면에서만)
+    if (GetNetMode() != NM_DedicatedServer && GetWorld())
+    {
+        for (int32 i = 1; i <= 4; ++i)
+        {
+            const FString Path = FString::Printf(TEXT("/Game/Game/Sounds/Runner/SFX_Footstep_%02d.SFX_Footstep_%02d"), i, i);
+            if (USoundBase* Step = LoadObject<USoundBase>(nullptr, *Path))
+            {
+                FootstepSounds.Add(Step);
+            }
+        }
+        if (FootstepSounds.Num() > 0)
+        {
+            GetWorldTimerManager().SetTimer(TH_Footsteps, this, &AMyCharacter::TickFootsteps, 0.05f, true);
+        }
+    }
+
     if (const UCapsuleComponent* Capsule = GetCapsuleComponent())
     {
         OriginalCapsuleRadius = Capsule->GetUnscaledCapsuleRadius();
@@ -440,6 +457,57 @@ void AMyCharacter::BeginPlay()
     {
         Move->JumpZVelocity *= FMath::Max(0.1f, JumpStrengthMultiplier);
     }
+}
+
+void AMyCharacter::TickFootsteps()
+{
+    constexpr float Interval = 0.05f;
+    // 이 속도 아래면 멈춘 것으로 본다
+    constexpr float MinSpeed = 60.f;
+    // 걷기(느림) ~ 달리기(빠름)에서 한 걸음 거리
+    constexpr float StrideSlow = 120.f;
+    constexpr float StrideFast = 175.f;
+
+    const UCharacterMovementComponent* Move = GetCharacterMovement();
+    const float Speed = GetVelocity().Size2D();
+    if (!Move || !Move->IsMovingOnGround() || Speed < MinSpeed || IsPossessing() || bEliminated || IsHidden())
+    {
+        // 다시 걷기 시작하면 첫 걸음이 바로 나도록 반쯤 채워 둔다
+        FootstepDistance = StrideSlow * 0.5f;
+        return;
+    }
+
+    const float Stride = FMath::GetMappedRangeValueClamped(FVector2D(200.f, 600.f), FVector2D(StrideSlow, StrideFast), Speed);
+    FootstepDistance += Speed * Interval;
+    if (FootstepDistance < Stride)
+    {
+        return;
+    }
+    FootstepDistance = FMath::Fmod(FootstepDistance, Stride);
+
+    if (!FootstepAttenuation)
+    {
+        FootstepAttenuation = NewObject<USoundAttenuation>(this, TEXT("FootstepAttenuation"));
+        FootstepAttenuation->Attenuation.bAttenuate = true;
+        FootstepAttenuation->Attenuation.bSpatialize = true;
+        FootstepAttenuation->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+        FootstepAttenuation->Attenuation.AttenuationShapeExtents = FVector(500.f, 0.f, 0.f);
+        FootstepAttenuation->Attenuation.FalloffDistance = 2500.f;
+    }
+
+    // 같은 소리가 연달아 나지 않게
+    int32 Index = FMath::RandRange(0, FootstepSounds.Num() - 1);
+    if (FootstepSounds.Num() > 1 && Index == LastFootstepIndex)
+    {
+        Index = (Index + 1) % FootstepSounds.Num();
+    }
+    LastFootstepIndex = Index;
+
+    // 내 발소리는 남의 발소리보다 조금 작게(계속 들으면 거슬린다), 술래는 살짝 무겁게. 처음 값(0.45/0.8)은 너무 작았다.
+    const float Volume = IsLocallyControlled() ? 1.4f : 2.2f;
+    const float Pitch = FMath::FRandRange(0.94f, 1.06f) * (bIsSeeker ? 0.9f : 1.f);
+    const FVector FootLocation = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f);
+    UGameplayStatics::PlaySoundAtLocation(this, FootstepSounds[Index], FootLocation, Volume, Pitch, 0.f, FootstepAttenuation);
 }
 
 void AMyCharacter::EndForcedPossessLock()

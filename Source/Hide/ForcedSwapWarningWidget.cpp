@@ -53,7 +53,7 @@ namespace
 
     // 강제 교체 규칙 설명(왜 바꿔야 하는지). 자동 줄바꿈 대신 뜻이 끊기지 않게 직접 나눈다.
     const TCHAR* RuleReason =
-        TEXT("1페이즈까지 숨었던 물체는 2페이즈에 못 써요.\n")
+        TEXT("1페이즈까지 숨었던 물체는 2페이즈에 못 써요. (피버 타임부터 다시 가능)\n")
         TEXT("한 곳에만 숨어 있지 못하게 하는 규칙이에요.");
 }
 
@@ -203,7 +203,7 @@ void UForcedSwapWarningWidget::ApplyMode(EMode NewMode)
         break;
     case EMode::MustMove:
         Reason = TEXT("시간 안에 다른 물체로 옮기세요.\n")
-            TEXT("못 옮기면 아무 물체로 강제로 바뀌어요!");
+            TEXT("못 옮기면 아무 물체로 바뀌고 5초 동안 못 나와요!");
         break;
     case EMode::RunnerSafe:
         Reason = TEXT("지금 숨은 물체는 괜찮아요.\n")

@@ -216,6 +216,7 @@ void UControlsGuideWidget::RebuildRows()
         AddRow(TEXT("T"), TEXT("숨은 채로 제자리 고정"));
         AddRow(TEXT("Q / E"), TEXT("고정 중 회전"));
         AddRow(TEXT("R"), TEXT("숨은 물체 똑바로 세우기"));
+        AddRow(TEXT("좌클릭 꾹"), TEXT("물체 부수기 (단서 찾기)"));
         AddRow(TEXT("우클릭"), TEXT("탈출구를 보고 비밀번호 입력"));
         AddRow(TEXT("G"), TEXT("탈출구 안내 접기 / 펴기"));
         break;

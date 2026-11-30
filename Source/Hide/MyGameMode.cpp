@@ -345,7 +345,7 @@ void AMyGameMode::OnPlayerReconnectExpired(FString Key)
     // 마지막 러너였으면 술래 승리
     if (bRunner && !HasAnyActiveRunner())
     {
-        EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds);
+        EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds, EGameEndReason::AllRunnersOut);
     }
 }
 
@@ -517,11 +517,11 @@ void AMyGameMode::EvaluateTeamsAfterLogout(const AMyPlayerState* ExitingPlayerSt
 
     if (RemainingSeekers == 0 && RemainingRunners > 0)
     {
-        EndGameWithWinner(EFinalRole::Runner);
+        EndGameWithWinner(EFinalRole::Runner, EGameEndReason::TeamLeft);
     }
     else if (RemainingRunners == 0 && RemainingSeekers > 0)
     {
-        EndGameWithWinner(EFinalRole::Seeker);
+        EndGameWithWinner(EFinalRole::Seeker, EGameEndReason::TeamLeft);
     }
 }
 
@@ -647,7 +647,7 @@ void AMyGameMode::HandleRunnerEliminated(AMyCharacter* EliminatedRunner)
 
         if (!HasAnyActiveRunner())
         {
-            EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds);
+            EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds, EGameEndReason::AllRunnersOut);
         }
         return;
     }
@@ -667,7 +667,7 @@ void AMyGameMode::HandleRunnerEliminated(AMyCharacter* EliminatedRunner)
         UE_LOG(LogTemp, Warning, TEXT("HandleRunnerEliminated: GhostCharacterClass is not set."));
         if (!HasAnyActiveRunner())
         {
-            EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds);
+            EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds, EGameEndReason::AllRunnersOut);
         }
         return;
     }
@@ -688,7 +688,7 @@ void AMyGameMode::HandleRunnerEliminated(AMyCharacter* EliminatedRunner)
         UE_LOG(LogTemp, Warning, TEXT("HandleRunnerEliminated: Failed to spawn ghost character."));
         if (!HasAnyActiveRunner())
         {
-            EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds);
+            EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds, EGameEndReason::AllRunnersOut);
         }
         return;
     }
@@ -704,16 +704,16 @@ void AMyGameMode::HandleRunnerEliminated(AMyCharacter* EliminatedRunner)
 
     if (!HasAnyActiveRunner())
     {
-        EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds);
+        EndGameWithWinnerDelayed(EFinalRole::Seeker, EliminationResultDelaySeconds, EGameEndReason::AllRunnersOut);
     }
 }
 
 void AMyGameMode::HandleCodeVictory(EFinalRole WinningRole)
 {
-    EndGameWithWinner(WinningRole);
+    EndGameWithWinner(WinningRole, EGameEndReason::CodeSolved);
 }
 
-void AMyGameMode::EndGameWithWinnerDelayed(EFinalRole WinningRole, float DelaySeconds)
+void AMyGameMode::EndGameWithWinnerDelayed(EFinalRole WinningRole, float DelaySeconds, EGameEndReason Reason)
 {
     if (!HasAuthority() || bGameEnded || bResultPending)
     {
@@ -722,13 +722,14 @@ void AMyGameMode::EndGameWithWinnerDelayed(EFinalRole WinningRole, float DelaySe
 
     if (DelaySeconds <= 0.f)
     {
-        EndGameWithWinner(WinningRole);
+        EndGameWithWinner(WinningRole, Reason);
         return;
     }
 
     // 승패는 지금 확정: 페이즈 타이머를 멈춰 대기 중에 시간 만료로 결과가 바뀌지 않게 한다
     bResultPending = true;
     PendingWinner = WinningRole;
+    PendingReason = Reason;
     GetWorldTimerManager().ClearTimer(TH_GamePhase);
     GetWorldTimerManager().SetTimer(TH_PendingResult, this, &AMyGameMode::FinishPendingResult, DelaySeconds, false);
 }
@@ -736,10 +737,10 @@ void AMyGameMode::EndGameWithWinnerDelayed(EFinalRole WinningRole, float DelaySe
 void AMyGameMode::FinishPendingResult()
 {
     bResultPending = false;
-    EndGameWithWinner(PendingWinner);
+    EndGameWithWinner(PendingWinner, PendingReason);
 }
 
-void AMyGameMode::EndGameWithWinner(EFinalRole WinningRole)
+void AMyGameMode::EndGameWithWinner(EFinalRole WinningRole, EGameEndReason Reason)
 {
     if (!HasAuthority() || bGameEnded || bResultPending)
     {
@@ -789,7 +790,7 @@ void AMyGameMode::EndGameWithWinner(EFinalRole WinningRole)
             ? static_cast<double>(ReturnToWaitRoomDelaySeconds)
             : 0.0;
         GS->SetGamePhase_Server(EGamePhase::Ended, ReturnDelay);
-        GS->SetGameResult_Server(WinningRole);
+        GS->SetGameResult_Server(WinningRole, Reason);
     }
 
     for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
@@ -886,7 +887,7 @@ void AMyGameMode::NotifyRunnerReachedSpecialExit(AMyCharacter* Runner)
         return;
     }
 
-    EndGameWithWinner(EFinalRole::Runner);
+    EndGameWithWinner(EFinalRole::Runner, EGameEndReason::RunnerExit);
 }
 
 void AMyGameMode::StartGameTimeline()
@@ -991,7 +992,7 @@ void AMyGameMode::EnterFeverTime()
 
 void AMyGameMode::EndGameByTime()
 {
-    EndGameWithWinner(EFinalRole::Runner);
+    EndGameWithWinner(EFinalRole::Runner, EGameEndReason::TimeUp);
 }
 
 void AMyGameMode::RegisterPhase1PossessedProp(APropBase* Prop)

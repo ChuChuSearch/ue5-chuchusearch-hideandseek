@@ -55,15 +55,15 @@ namespace
     // 탈출구 목록을 다시 찾는 간격(초)
     constexpr float DoorRefreshSeconds = 2.f;
 
-    constexpr float CardWidth = 600.f;
+    constexpr float CardWidth = 440.f;
 
     // 접기 상태 저장 위치(GameUserSettings)
     const TCHAR* ConfigSection = TEXT("Hide.EscapeGuide");
     const TCHAR* CollapsedKey = TEXT("Collapsed");
     const FLinearColor ToggleColor = Hex(236, 236, 246, 170);
 
-    // 화면 아래에서 띄우는 높이(아래쪽 조작 안내와 겹치지 않게)
-    constexpr float BottomOffset = 150.f;
+    // 화면 오른쪽 끝에서 띄우는 거리
+    constexpr float RightOffset = 28.f;
 
     const TCHAR* RunnerRules =
         TEXT("· 맵 어딘가의 물체 3개에 단서(숫자)가 숨어 있어요. 그 물체가 부서지면 단서가 나와요.\n")
@@ -127,9 +127,10 @@ void UEscapeGuideWidget::BuildTree()
     Card->SetPadding(FMargin(20.f, 12.f, 20.f, 14.f));
     if (UOverlaySlot* S = Root->AddChildToOverlay(Card))
     {
-        S->SetHorizontalAlignment(HAlign_Center);
-        S->SetVerticalAlignment(VAlign_Bottom);
-        S->SetPadding(FMargin(0.f, 0.f, 0.f, BottomOffset));
+        // 화면 오른쪽 가운데: 아래 가운데의 장치 안내(E 술래 지망하기, 게임 설정 등)와 겹치지 않게
+        S->SetHorizontalAlignment(HAlign_Right);
+        S->SetVerticalAlignment(VAlign_Center);
+        S->SetPadding(FMargin(0.f, 0.f, RightOffset, 0.f));
     }
 
     USizeBox* Width = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Width"));
@@ -159,6 +160,8 @@ void UEscapeGuideWidget::BuildTree()
 
     ActionText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ActionText"));
     ActionText->SetFont(MakeFont(true, 18, 1));
+    // 카드 폭이 좁아서 긴 안내는 줄을 바꾼다
+    ActionText->SetAutoWrapText(true);
     if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(ActionText))
     {
         S->SetVerticalAlignment(VAlign_Center);

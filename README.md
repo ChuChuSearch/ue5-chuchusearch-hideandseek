@@ -244,6 +244,10 @@ flowchart LR
 
 ## 🎮 조작법
 
+[쮸쮸서치 게임 매뉴얼 (PDF)](docs/ChuChuSearch_Game_Manual.pdf)
+
+접속과 대기실 준비, 역할별 조작, 단서와 탈출구, 비밀번호 오답 시 재입력 대기시간을 확인할 수 있습니다.
+
 ![Input Enhanced Input](https://img.shields.io/badge/Input-Enhanced_Input-444444?logo=unrealengine) ![Device Keyboard & Mouse](https://img.shields.io/badge/Device-Keyboard_%26_Mouse-555555)
 
 | 공통 | | 러너 | | 술래 | | 유령 | |

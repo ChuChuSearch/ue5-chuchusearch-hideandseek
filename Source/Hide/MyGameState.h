@@ -105,6 +105,18 @@ public:
     UFUNCTION(BlueprintCallable)
     double GetCodeInputCooldownRemaining(EFinalRole FinalRole) const;
 
+    // 비밀번호를 틀렸을 때 기다리는 시간 규칙(안내 문구용)
+    // 러너: 단서 수에 따른 시간(0~1개 / 2개 / 3개)과 "틀린 횟수 x 러너 단계" 중 긴 쪽. 술래: "틀린 횟수 x 술래 단계".
+    void GetCodePenaltyRules(double& OutRunnerOneClue, double& OutRunnerTwoClues, double& OutRunnerThreeClues,
+        double& OutRunnerStep, double& OutSeekerStep) const
+    {
+        OutRunnerOneClue = RunnerCooldownWithOneClue;
+        OutRunnerTwoClues = RunnerCooldownWithTwoClues;
+        OutRunnerThreeClues = RunnerCooldownWithThreeClues;
+        OutRunnerStep = RunnerFailureCooldownStep;
+        OutSeekerStep = SeekerFailureCooldownStep;
+    }
+
     UFUNCTION(BlueprintCallable)
     EGamePhase GetGamePhase() const { return CurrentGamePhase; }
 

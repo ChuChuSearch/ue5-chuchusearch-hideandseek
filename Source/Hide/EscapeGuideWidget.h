@@ -20,6 +20,9 @@ public:
     // 로비 연습용: 맞혀도 아무 일도 없다는 안내를 보여 준다
     void SetPracticeMode(bool bInPractice);
 
+    // 비밀번호를 넣은 결과(맞은 개수, 성공, 다시 입력까지 남은 시간)를 카드에 보여 준다
+    void ShowAttemptResult(int32 CorrectCount, bool bSuccess, double CooldownSeconds, int32 CodeLength);
+
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -47,6 +50,18 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UTextBlock> RulesText;
+
+    // 마지막 입력 결과 + 다시 입력까지 남은 시간
+    UPROPERTY(Transient)
+    TObjectPtr<UTextBlock> ResultText;
+
+    FString ResultHead;
+    bool bResultSuccess = false;
+    bool bHasResult = false;
+    double CooldownEndTime = 0.0;
+    int32 LastCooldownShown = -1;
+    void RefreshResultText();
+    FString BuildRules(bool bSeeker) const;
 
     UPROPERTY(Transient)
     TObjectPtr<UObject> BoldFont;

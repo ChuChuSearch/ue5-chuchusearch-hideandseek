@@ -1,6 +1,8 @@
 #include "EscapeGuideWidget.h"
 
 #include "MyCharacter.h"
+#include "MyGameState.h"
+#include "MyPlayerState.h"
 #include "PasswordDoor.h"
 
 #include "Blueprint/WidgetTree.h"
@@ -43,6 +45,8 @@ namespace
     const FLinearColor ActionReady = Hex(255, 214, 96);
     const FLinearColor ActionWait = Hex(236, 236, 246, 200);
     const FLinearColor RulesColor = Hex(236, 236, 246);
+    const FLinearColor ResultWrong = Hex(255, 150, 140);
+    const FLinearColor ResultRight = Hex(140, 236, 150);
 
     // 탈출구에서 이 거리(cm) 안이면 안내를 띄운다
     constexpr float ShowDistance = 900.f;
@@ -164,6 +168,15 @@ void UEscapeGuideWidget::BuildTree()
         S->SetPadding(FMargin(2.f, 10.f, 0.f, 0.f));
     }
 
+    ResultText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ResultText"));
+    ResultText->SetFont(MakeFont(true, 17, 1));
+    ResultText->SetAutoWrapText(true);
+    ResultText->SetVisibility(ESlateVisibility::Collapsed);
+    if (UVerticalBoxSlot* S = Lines->AddChildToVerticalBox(ResultText))
+    {
+        S->SetPadding(FMargin(2.f, 10.f, 0.f, 0.f));
+    }
+
     // 클릭을 막지 않는다. 평소에는 카드만 숨긴다(위젯 자체를 숨기면 틱이 멈춘다).
     SetVisibility(ESlateVisibility::HitTestInvisible);
     Card->SetVisibility(ESlateVisibility::Collapsed);
@@ -248,13 +261,109 @@ void UEscapeGuideWidget::ApplyState(EState NewState)
 
     ActionText->SetText(FText::FromString(Action));
     ActionText->SetColorAndOpacity(FSlateColor(bReady ? ActionReady : ActionWait));
-    RulesText->SetText(FText::FromString(bPracticeMode ? PracticeRules : (bSeeker ? SeekerRules : RunnerRules)));
+    RulesText->SetText(FText::FromString(bPracticeMode ? FString(PracticeRules) : BuildRules(bSeeker)));
     Card->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+FString UEscapeGuideWidget::BuildRules(bool bSeeker) const
+{
+    const AMyGameState* GS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr;
+    if (!GS)
+    {
+        return bSeeker ? SeekerRules : RunnerRules;
+    }
+
+    double One = 0.0, Two = 0.0, Three = 0.0, RunnerStep = 0.0, SeekerStep = 0.0;
+    GS->GetCodePenaltyRules(One, Two, Three, RunnerStep, SeekerStep);
+
+    // 틀렸을 때 벌칙: 팀 전체가 같이 기다린다(GameState에 팀별로 하나)
+    if (bSeeker)
+    {
+        return FString(TEXT("· 러너들은 단서(숫자) 3개를 모아 이 탈출구의 비밀번호를 풀면 승리해요.\n"))
+            + TEXT("· 술래도 비밀번호를 맞히면 승리! 단서가 든 물체를 부수고 러너보다 먼저 풀어 보세요.\n")
+            + FString::Printf(TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요. 벌칙으로 술래 팀 모두 다시 입력하기까지 기다려야 하고, 틀릴 때마다 %.0f초씩 늘어나요 (1번 %.0f초, 2번 %.0f초 ...)."),
+                SeekerStep, SeekerStep, SeekerStep * 2.0);
+    }
+
+    return FString(TEXT("· 맵 어딘가의 물체 3개에 단서(숫자)가 숨어 있어요. 그 물체가 부서지면 단서가 나와요.\n"))
+        + TEXT("· 단서를 주워 3자리 비밀번호를 맞히면 러너 팀이 탈출해서 승리! (같은 숫자는 두 번 나오지 않아요)\n")
+        + FString::Printf(TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요. 벌칙으로 러너 팀 모두 다시 입력하기까지 기다려야 해요: 팀 단서 1개 이하 %.0f초 · 2개 %.0f초 · 3개 %.0f초. 여러 번 틀리면 틀린 횟수 x %.0f초로 늘어나요."),
+            One, Two, Three, RunnerStep);
+}
+
+void UEscapeGuideWidget::ShowAttemptResult(int32 CorrectCount, bool bSuccess, double CooldownSeconds, int32 CodeLength)
+{
+    bHasResult = true;
+    bResultSuccess = bSuccess;
+    if (bSuccess)
+    {
+        ResultHead = bPracticeMode
+            ? FString(TEXT("정답이에요! (연습이라 아무 일도 없어요. 연습 비밀번호가 새로 바뀌었어요)"))
+            : FString(TEXT("정답이에요!"));
+    }
+    else
+    {
+        ResultHead = FString::Printf(TEXT("틀렸어요! 제자리에 맞은 숫자 %d / %d개."), FMath::Max(0, CorrectCount), FMath::Max(1, CodeLength));
+    }
+
+    const UWorld* World = GetWorld();
+    CooldownEndTime = (World ? World->GetTimeSeconds() : 0.0) + FMath::Max(0.0, CooldownSeconds);
+    LastCooldownShown = -1;
+    RefreshResultText();
+}
+
+void UEscapeGuideWidget::RefreshResultText()
+{
+    if (!ResultText)
+    {
+        return;
+    }
+    if (!bHasResult)
+    {
+        ResultText->SetVisibility(ESlateVisibility::Collapsed);
+        return;
+    }
+
+    const UWorld* World = GetWorld();
+    const double Now = World ? World->GetTimeSeconds() : 0.0;
+
+    // 팀 대기 시간이 따로 있으면 그것도 본다(다른 팀원이 틀려도 같이 기다린다)
+    double Remaining = FMath::Max(0.0, CooldownEndTime - Now);
+    const APlayerController* PC = GetOwningPlayer();
+    const AMyPlayerState* MPS = PC ? PC->GetPlayerState<AMyPlayerState>() : nullptr;
+    const AMyGameState* GS = World ? World->GetGameState<AMyGameState>() : nullptr;
+    if (GS && MPS && !bPracticeMode)
+    {
+        Remaining = FMath::Max(Remaining, GS->GetCodeInputCooldownRemaining(MPS->GetFinalRole()));
+    }
+
+    const int32 Seconds = FMath::CeilToInt(Remaining);
+    if (Seconds == LastCooldownShown)
+    {
+        return;
+    }
+    LastCooldownShown = Seconds;
+
+    FString Line = ResultHead;
+    if (!bResultSuccess)
+    {
+        Line += Seconds > 0
+            ? FString::Printf(TEXT(" 벌칙: %d초 뒤에 다시 입력할 수 있어요."), Seconds)
+            : FString(TEXT(" 지금 다시 입력할 수 있어요."));
+    }
+    ResultText->SetText(FText::FromString(Line));
+    ResultText->SetColorAndOpacity(FSlateColor(bResultSuccess ? ResultRight : ResultWrong));
+    ResultText->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
 void UEscapeGuideWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
+
+    if (State != EState::Hidden)
+    {
+        RefreshResultText();
+    }
 
     DoorRefreshTimer -= InDeltaTime;
     if (DoorRefreshTimer <= 0.f)

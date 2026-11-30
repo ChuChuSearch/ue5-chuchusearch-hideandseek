@@ -44,6 +44,10 @@ AGhostCharacter::AGhostCharacter()
     GhostBody->SetCanEverAffectNavigation(false);
     GhostBody->SetOwnerNoSee(true);
     GhostBody->SetCastShadow(false);
+    // 맵의 카툰 효과(Material_CelShading)는 커스텀 뎁스를 쓰는 물체(게임 물체들)와 아닌 것을 다르게 칠한다.
+    // 물체들처럼 커스텀 뎁스를 켜야 밝은 색 그대로 보인다(끄면 거의 까맣게 나온다). 스텐실 0이라 외곽선은 없다.
+    GhostBody->SetRenderCustomDepth(true);
+    GhostBody->SetCustomDepthStencilValue(0);
     GhostBody->SetRelativeLocation(FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + BodyHoverHeight));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> GhostMesh(TEXT("/Game/Game/Characters/Ghost/SM_Ghost_Cloth.SM_Ghost_Cloth"));
     if (GhostMesh.Succeeded())

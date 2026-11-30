@@ -2150,11 +2150,8 @@ void AMyPlayerController::CloseGameRoomUI()
         ForcedSwapWarningWidget = nullptr;
     }
 
-    if (EscapeGuideWidget)
-    {
-        EscapeGuideWidget->RemoveFromParent();
-        EscapeGuideWidget = nullptr;
-    }
+    // 탈출구 안내(EscapeGuideWidget)는 치우지 않는다: 로비에 들어올 때도 이 함수가 불리고,
+    // 카드는 탈출구 근처가 아니면 스스로 숨는다.
 }
 
 void AMyPlayerController::ShowDestroyProgressUI(AMyCharacter* SourceCharacter)
@@ -2517,6 +2514,13 @@ bool AMyPlayerController::CanSubmitPasswordCode_Server(const AMyGameState* GS) c
 void AMyPlayerController::ClientReceivePasswordAttemptResult_Implementation(int32 CorrectCount, bool bSuccess, double CooldownRemaining)
 {
     PlayUISound(bSuccess ? PasswordCorrectSound : PasswordWrongSound);
+
+    // 탈출구 안내 카드에 결과와 벌칙(다시 입력까지 남은 시간)을 보여 준다
+    if (EscapeGuideWidget)
+    {
+        const AMyGameState* ResultGS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr;
+        EscapeGuideWidget->ShowAttemptResult(CorrectCount, bSuccess, CooldownRemaining, ResultGS ? ResultGS->GetPasswordCodeLength() : 3);
+    }
 
     if (!PasswordInputWidgetInstance)
     {

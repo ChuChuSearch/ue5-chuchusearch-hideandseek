@@ -399,6 +399,10 @@ private:
     UPROPERTY(Transient)
     class UForcedSwapWarningWidget* ForcedSwapWarningWidget = nullptr;
 
+    // 탈출구(비밀번호) 근처에서 뜨는 규칙·입력 안내
+    UPROPERTY(Transient)
+    class UEscapeGuideWidget* EscapeGuideWidget = nullptr;
+
     // 위쪽 시간 바(프레임 + 팀 이름 + 시간 + 타임라인 바를 담은 Overlay). 알림을 이 아래에 띄운다.
     UWidget* GetTopTimeBarWidget() const;
 

@@ -37,6 +37,7 @@
 #include "ReconnectWaitWidget.h"
 #include "SeekerBlindWidget.h"
 #include "ForcedSwapWarningWidget.h"
+#include "EscapeGuideWidget.h"
 #include "SpectateHudWidget.h"
 #include "PropIconSet.h"
 #include "Components/SizeBox.h"
@@ -1977,6 +1978,16 @@ void AMyPlayerController::ShowGameRoomUI()
         ForcedSwapWarningWidget->SetTopAnchor(GetTopTimeBarWidget());
     }
 
+    // 탈출구 가까이 가면 규칙과 입력 방법을 알려 준다
+    if (!EscapeGuideWidget)
+    {
+        EscapeGuideWidget = CreateWidget<UEscapeGuideWidget>(this, UEscapeGuideWidget::StaticClass());
+        if (EscapeGuideWidget)
+        {
+            EscapeGuideWidget->AddToViewport(20);
+        }
+    }
+
     if (!CrosshairWidget)
     {
         CrosshairWidget = CreateWidget<UCrosshairWidget>(this, UCrosshairWidget::StaticClass());
@@ -2117,6 +2128,12 @@ void AMyPlayerController::CloseGameRoomUI()
     {
         ForcedSwapWarningWidget->RemoveFromParent();
         ForcedSwapWarningWidget = nullptr;
+    }
+
+    if (EscapeGuideWidget)
+    {
+        EscapeGuideWidget->RemoveFromParent();
+        EscapeGuideWidget = nullptr;
     }
 }
 

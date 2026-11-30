@@ -215,7 +215,7 @@ void UControlsGuideWidget::RebuildRows()
         AddRow(TEXT("T"), TEXT("숨은 채로 제자리 고정"));
         AddRow(TEXT("Q / E"), TEXT("고정 중 회전"));
         AddRow(TEXT("R"), TEXT("숨은 물체 똑바로 세우기"));
-        AddRow(TEXT("우클릭"), TEXT("문 앞에서 비밀번호 입력"));
+        AddRow(TEXT("우클릭"), TEXT("탈출구를 보고 비밀번호 입력"));
         break;
 
     case EGuideRole::Seeker:
@@ -225,6 +225,7 @@ void UControlsGuideWidget::RebuildRows()
         AddRow(TEXT("Space"), TEXT("점프"));
         AddRow(TEXT("좌클릭"), TEXT("마법 발사"));
         AddRow(TEXT("좌클릭 꾹"), TEXT("조준한 물체 파괴"));
+        AddRow(TEXT("우클릭"), TEXT("탈출구를 보고 비밀번호 입력"));
         break;
 
     case EGuideRole::Ghost:

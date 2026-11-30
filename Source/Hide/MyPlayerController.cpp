@@ -1683,12 +1683,6 @@ void AMyPlayerController::ClientEnterWaitRoomUI_Implementation()
         GhostUIWidgetInstance = nullptr;
     }
 
-    if (GameResultWidgetInstance)
-    {
-        GameResultWidgetInstance->RemoveFromParent();
-        GameResultWidgetInstance = nullptr;
-    }
-
     ShowWaitRoomUI();
 
     StopFeverLoop();

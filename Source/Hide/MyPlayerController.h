@@ -367,12 +367,6 @@ private:
     UUserWidget* GhostUIWidgetInstance = nullptr;
     void ShowGhostUI();
 
-    UPROPERTY(EditDefaultsOnly, Category = "UI")
-    TSubclassOf<UUserWidget> WBP_GameResult = nullptr;
-
-    UPROPERTY()
-    UUserWidget* GameResultWidgetInstance = nullptr;
-
     TWeakObjectPtr<AMyGameState> LastGameResultSource;
 
     // 결과 화면 위에 띄우는 대기실 복귀 카운트다운 + 방장 버튼

@@ -11,7 +11,6 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "UObject/ConstructorHelpers.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
@@ -49,11 +48,8 @@ AGhostCharacter::AGhostCharacter()
     GhostBody->SetRenderCustomDepth(true);
     GhostBody->SetCustomDepthStencilValue(0);
     GhostBody->SetRelativeLocation(FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + BodyHoverHeight));
-    static ConstructorHelpers::FObjectFinder<UStaticMesh> GhostMesh(TEXT("/Game/Game/Characters/Ghost/SM_Ghost_Cloth.SM_Ghost_Cloth"));
-    if (GhostMesh.Succeeded())
-    {
-        GhostBody->SetStaticMesh(GhostMesh.Object);
-    }
+    // 생성자(엔진 시작 중 CDO 생성)에서 에셋을 불러오면 패키징한 클라이언트가 시작하자마자 죽어서 경로만 정해 둔다
+    GhostBodyMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Game/Characters/Ghost/SM_Ghost_Cloth.SM_Ghost_Cloth")));
 
     // 기본 마네킹은 쓰지 않는다
     GetMesh()->SetVisibility(false);
@@ -66,6 +62,15 @@ void AGhostCharacter::BeginPlay()
     Super::BeginPlay();
 
     GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+
+    // 천 유령 메시는 화면이 있는 쪽에서만 불러온다(전용 서버는 그릴 일이 없다)
+    if (GhostBody && !GhostBody->GetStaticMesh() && GetNetMode() != NM_DedicatedServer)
+    {
+        if (UStaticMesh* BodyMesh = GhostBodyMesh.LoadSynchronous())
+        {
+            GhostBody->SetStaticMesh(BodyMesh);
+        }
+    }
 
     // 블루프린트가 마네킹을 켜 두었어도 천 유령이 있으면 마네킹은 숨긴다
     if (GhostBody && GhostBody->GetStaticMesh())

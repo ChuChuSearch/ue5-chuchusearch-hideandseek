@@ -79,6 +79,10 @@ protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Ghost|Look")
     TObjectPtr<UStaticMeshComponent> GhostBody;
 
+    // 천 유령 메시. 생성자에서 불러오지 않고(패키징한 클라이언트가 시작하자마자 죽었다) BeginPlay에서 불러온다.
+    UPROPERTY(EditDefaultsOnly, Category = "Ghost|Look")
+    TSoftObjectPtr<UStaticMesh> GhostBodyMesh;
+
     // 몸이 위아래로 둥실거리는 폭(cm)과 빠르기
     UPROPERTY(EditDefaultsOnly, Category = "Ghost|Look", meta = (ClampMin = "0.0"))
     float BobHeight = 5.f;

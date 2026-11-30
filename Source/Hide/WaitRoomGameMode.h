@@ -91,6 +91,10 @@ public:
     // 유령이 로비에 물체를 놓았다(개수 제한용)
     void NotifyLobbyGhostPlacedProp(AActor* Prop);
 
+    // 탈출구 연습: 연습용 비밀번호(서로 다른 숫자 3개)와 비교해 제자리에 맞은 개수를 낸다.
+    // 맞혀도 아무 일도 일어나지 않고 새 연습 비밀번호로 바뀐다. 입력이 올바르지 않으면 false.
+    bool CheckPracticeEscapeCode(const TArray<int32>& InputCode, int32& OutCorrectCount, bool& bOutSuccess);
+
     virtual void BeginPlay() override;
 
     // 같은 사람이 이보다 자주 보내면 버린다(초)
@@ -150,6 +154,10 @@ private:
     TArray<TWeakObjectPtr<AActor>> LobbyGhostPlacedProps;
 
     int32 NextLobbyJoinOrder = 1;
+
+    // 탈출구 연습용 비밀번호
+    TArray<int32> PracticeEscapeCode;
+    void RollPracticeEscapeCode();
 
     // 플레이어별 마지막 채팅 시각(도배 방지)
     TMap<TWeakObjectPtr<APlayerController>, double> LastChatTime;

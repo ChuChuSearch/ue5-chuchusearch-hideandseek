@@ -64,6 +64,25 @@ namespace
         TEXT("· 러너들은 단서(숫자) 3개를 모아 이 탈출구의 비밀번호를 풀면 승리해요.\n")
         TEXT("· 술래도 비밀번호를 맞히면 승리! 단서가 든 물체를 부수고 러너보다 먼저 풀어 보세요.\n")
         TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요. 틀릴수록 다시 입력하기까지 오래 기다려야 해요.");
+
+    const TCHAR* PracticeRules =
+        TEXT("· 연습용 탈출구예요. 서로 다른 숫자 3개를 넣어 비밀번호 입력을 연습해 보세요.\n")
+        TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요. 맞혀도 아무 일도 일어나지 않아요.\n")
+        TEXT("· 게임에서는 물체가 부서질 때 나오는 단서(숫자) 3개를 모아 비밀번호를 풀면 그 팀이 승리해요.");
+}
+
+void UEscapeGuideWidget::SetPracticeMode(bool bInPractice)
+{
+    if (bPracticeMode != bInPractice)
+    {
+        bPracticeMode = bInPractice;
+        // 문구를 다시 고르게 한다
+        State = EState::Hidden;
+        if (Card)
+        {
+            Card->SetVisibility(ESlateVisibility::Collapsed);
+        }
+    }
 }
 
 TSharedRef<SWidget> UEscapeGuideWidget::RebuildWidget()
@@ -229,7 +248,7 @@ void UEscapeGuideWidget::ApplyState(EState NewState)
 
     ActionText->SetText(FText::FromString(Action));
     ActionText->SetColorAndOpacity(FSlateColor(bReady ? ActionReady : ActionWait));
-    RulesText->SetText(FText::FromString(bSeeker ? SeekerRules : RunnerRules));
+    RulesText->SetText(FText::FromString(bPracticeMode ? PracticeRules : (bSeeker ? SeekerRules : RunnerRules)));
     Card->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 

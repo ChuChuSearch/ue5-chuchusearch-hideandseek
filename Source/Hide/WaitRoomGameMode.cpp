@@ -820,3 +820,58 @@ bool AWaitRoomGameMode::TryStartGame(APlayerController* RequestPC, FString* OutF
     return true;
 }
 
+// ===== 탈출구 연습 =====
+
+void AWaitRoomGameMode::RollPracticeEscapeCode()
+{
+    TArray<int32> Digits = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+    PracticeEscapeCode.Reset();
+    for (int32 i = 0; i < 3; ++i)
+    {
+        const int32 Pick = FMath::RandRange(0, Digits.Num() - 1);
+        PracticeEscapeCode.Add(Digits[Pick]);
+        Digits.RemoveAt(Pick);
+    }
+}
+
+bool AWaitRoomGameMode::CheckPracticeEscapeCode(const TArray<int32>& InputCode, int32& OutCorrectCount, bool& bOutSuccess)
+{
+    OutCorrectCount = 0;
+    bOutSuccess = false;
+
+    // 게임과 같은 규칙: 서로 다른 숫자 3개
+    if (InputCode.Num() != 3)
+    {
+        return false;
+    }
+    TSet<int32> Unique;
+    for (const int32 Digit : InputCode)
+    {
+        if (Digit < 0 || Digit > 9 || Unique.Contains(Digit))
+        {
+            return false;
+        }
+        Unique.Add(Digit);
+    }
+
+    if (PracticeEscapeCode.Num() != 3)
+    {
+        RollPracticeEscapeCode();
+    }
+
+    for (int32 i = 0; i < 3; ++i)
+    {
+        if (InputCode[i] == PracticeEscapeCode[i])
+        {
+            ++OutCorrectCount;
+        }
+    }
+
+    bOutSuccess = OutCorrectCount == 3;
+    if (bOutSuccess)
+    {
+        // 연습이라 아무 일도 없다. 다음 연습을 위해 비밀번호만 바꾼다.
+        RollPracticeEscapeCode();
+    }
+    return true;
+}

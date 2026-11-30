@@ -80,6 +80,7 @@ void AGhostCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
+    RefreshLocalGhostVisibility();
     UpdateGhostBodyMotion(DeltaSeconds);
 
     if (IsLocallyControlled() && bPlacementMode)
@@ -92,7 +93,7 @@ void AGhostCharacter::Tick(float DeltaSeconds)
 void AGhostCharacter::UpdateGhostBodyMotion(float DeltaSeconds)
 {
     // 보이는 모습만 바꾸는 것이라 서버(전용)나 내 화면(1인칭이라 내 몸은 안 보임)에서는 하지 않는다
-    if (!GhostBody || GetNetMode() == NM_DedicatedServer || IsLocallyControlled() || IsHidden())
+    if (!GhostBody || GetNetMode() == NM_DedicatedServer || IsLocallyControlled() || !GhostBody->IsVisible())
     {
         return;
     }
@@ -726,8 +727,13 @@ void AGhostCharacter::RefreshLocalGhostVisibility()
     APawn* LocalPawn = PC->GetPawn();
     const bool bLocalIsGhost = LocalPawn && LocalPawn->IsA(AGhostCharacter::StaticClass());
 
-    SetActorHiddenInGame(!bLocalIsGhost);
-    SetActorEnableCollision(bLocalIsGhost);
+    // 유령은 유령인 사람 화면에만 보인다. 내 화면 기준이라 매 틱 다시 본다
+    // (방장이 나중에 유령이 되면 먼저 생긴 다른 유령도 보여야 한다).
+    // 액터 숨김(bHidden)은 서버에서 바꾸면 모두에게 복제되므로 쓰지 않고, 복제되지 않는 몸 컴포넌트만 켜고 끈다.
+    if (GhostBody && GhostBody->IsVisible() != bLocalIsGhost)
+    {
+        GhostBody->SetVisibility(bLocalIsGhost);
+    }
 }   
 
 void AGhostCharacter::ClearPlacementSelection()

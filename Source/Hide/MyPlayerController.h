@@ -403,6 +403,9 @@ private:
     UPROPERTY(Transient)
     class UEscapeGuideWidget* EscapeGuideWidget = nullptr;
 
+    // 탈출구 안내를 만들어 화면에 둔다(bPractice: 로비 연습용 문구)
+    void EnsureEscapeGuide(bool bPractice);
+
     // 위쪽 시간 바(프레임 + 팀 이름 + 시간 + 타임라인 바를 담은 Overlay). 알림을 이 아래에 띄운다.
     UWidget* GetTopTimeBarWidget() const;
 

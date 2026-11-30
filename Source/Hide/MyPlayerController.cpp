@@ -370,6 +370,27 @@ UEliminationNoticeWidget* AMyPlayerController::EnsureNoticeWidget()
     return EliminationNoticeWidget;
 }
 
+void AMyPlayerController::EnsureEscapeGuide(bool bPractice)
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    if (!EscapeGuideWidget)
+    {
+        EscapeGuideWidget = CreateWidget<UEscapeGuideWidget>(this, UEscapeGuideWidget::StaticClass());
+    }
+    if (EscapeGuideWidget)
+    {
+        EscapeGuideWidget->SetPracticeMode(bPractice);
+        if (!EscapeGuideWidget->IsInViewport())
+        {
+            EscapeGuideWidget->AddToViewport(20);
+        }
+    }
+}
+
 UWidget* AMyPlayerController::GetTopTimeBarWidget() const
 {
     const UWidget* Frame = GameRoomWidgetInstance ? GameRoomWidgetInstance->GetWidgetFromName(TEXT("TimeBar")) : nullptr;
@@ -843,7 +864,10 @@ void AMyPlayerController::UpdateHovered()
             OutlinedActor = nullptr;
         }
 
-        HoveredActor = nullptr;
+        // 술래는 물체를 고르지 않지만, 탈출구는 바라봐야 비밀번호를 입력할 수 있다
+        FHitResult SeekerHit;
+        const bool bSeekerHit = GetScreenRayHit(SeekerHit, bShowMouseCursor);
+        HoveredActor = bSeekerHit ? Cast<APasswordDoor>(SeekerHit.GetActor()) : nullptr;
         return;
     }
 
@@ -1319,6 +1343,9 @@ void AMyPlayerController::ShowWaitRoomUI()
     {
         LobbyHudWidget->AddToViewport(4);
     }
+
+    // 로비 연습용 탈출구 안내
+    EnsureEscapeGuide(true);
 
     bLobbyMenuOpen = false;
     RefreshLobbyInputMode();
@@ -1979,14 +2006,7 @@ void AMyPlayerController::ShowGameRoomUI()
     }
 
     // 탈출구 가까이 가면 규칙과 입력 방법을 알려 준다
-    if (!EscapeGuideWidget)
-    {
-        EscapeGuideWidget = CreateWidget<UEscapeGuideWidget>(this, UEscapeGuideWidget::StaticClass());
-        if (EscapeGuideWidget)
-        {
-            EscapeGuideWidget->AddToViewport(20);
-        }
-    }
+    EnsureEscapeGuide(false);
 
     if (!CrosshairWidget)
     {
@@ -2441,6 +2461,16 @@ void AMyPlayerController::ServerSubmitPasswordCode_Implementation(const TArray<i
     {
         UE_LOG(LogTemp, Warning, TEXT("Rejected password submit from %s: not eligible (pawn/phase/distance)."), *GetNameSafe(this));
         ClientReceivePasswordAttemptResult(0, false, 0.0);
+        return;
+    }
+
+    // 로비 탈출구 연습: 입력과 결과(맞은 개수)만 보여 주고, 맞혀도 아무 일도 일어나지 않는다. 기다리는 시간도 없다.
+    if (AWaitRoomGameMode* LobbyGM = GetWorld()->GetAuthGameMode<AWaitRoomGameMode>())
+    {
+        int32 PracticeCorrect = 0;
+        bool bPracticeSuccess = false;
+        LobbyGM->CheckPracticeEscapeCode(InputCode, PracticeCorrect, bPracticeSuccess);
+        ClientReceivePasswordAttemptResult(PracticeCorrect, bPracticeSuccess, 0.0);
         return;
     }
 

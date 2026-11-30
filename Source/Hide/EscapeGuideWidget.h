@@ -16,6 +16,10 @@ class HIDE_API UEscapeGuideWidget : public UUserWidget
 {
     GENERATED_BODY()
 
+public:
+    // 로비 연습용: 맞혀도 아무 일도 없다는 안내를 보여 준다
+    void SetPracticeMode(bool bInPractice);
+
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -54,4 +58,5 @@ private:
     float DoorRefreshTimer = 0.f;
 
     EState State = EState::Hidden;
+    bool bPracticeMode = false;
 };

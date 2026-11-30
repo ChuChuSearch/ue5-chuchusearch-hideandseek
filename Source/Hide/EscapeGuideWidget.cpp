@@ -55,8 +55,6 @@ namespace
     // 탈출구 목록을 다시 찾는 간격(초)
     constexpr float DoorRefreshSeconds = 2.f;
 
-    constexpr float CardWidth = 440.f;
-
     // 접기 상태 저장 위치(GameUserSettings)
     const TCHAR* ConfigSection = TEXT("Hide.EscapeGuide");
     const TCHAR* CollapsedKey = TEXT("Collapsed");
@@ -65,20 +63,48 @@ namespace
     // 화면 오른쪽 끝에서 띄우는 거리
     constexpr float RightOffset = 28.f;
 
+    // 안내 문장은 모두 직접 줄을 나눈다(자동 줄바꿈은 말 중간에서 끊겨 어색하다). 카드 폭은 가장 긴 줄에 맞춰진다.
+    const TCHAR* RunnerRulesHead =
+        TEXT("· 맵의 물체 3개에 단서(숫자)가 숨어 있어요.\n")
+        TEXT("   그 물체가 부서지면 단서가 나와요.\n")
+        TEXT("· 단서 3개로 비밀번호를 맞히면 러너 팀 승리!\n")
+        TEXT("   (같은 숫자는 두 번 나오지 않아요)\n")
+        TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요.\n")
+        TEXT("· 틀리면 러너 팀 모두 잠시 입력할 수 없어요.");
+
     const TCHAR* RunnerRules =
-        TEXT("· 맵 어딘가의 물체 3개에 단서(숫자)가 숨어 있어요. 그 물체가 부서지면 단서가 나와요.\n")
-        TEXT("· 단서를 주워 3자리 비밀번호를 맞히면 러너 팀이 탈출해서 승리! (같은 숫자는 두 번 나오지 않아요)\n")
-        TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요. 잠시 뒤 다시 입력할 수 있고, 단서가 많을수록 빨리 다시 할 수 있어요.");
+        TEXT("· 맵의 물체 3개에 단서(숫자)가 숨어 있어요.\n")
+        TEXT("   그 물체가 부서지면 단서가 나와요.\n")
+        TEXT("· 단서 3개로 비밀번호를 맞히면 러너 팀 승리!\n")
+        TEXT("   (같은 숫자는 두 번 나오지 않아요)\n")
+        TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요.\n")
+        TEXT("· 틀리면 러너 팀 모두 잠시 입력할 수 없어요.\n")
+        TEXT("   단서가 많을수록 빨리 다시 할 수 있어요.");
+
+    const TCHAR* SeekerRulesHead =
+        TEXT("· 러너들은 단서 3개를 모아 이 탈출구의\n")
+        TEXT("   비밀번호를 풀면 승리해요.\n")
+        TEXT("· 술래도 비밀번호를 맞히면 승리!\n")
+        TEXT("   단서가 든 물체를 부수고 먼저 풀어 보세요.\n")
+        TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요.\n")
+        TEXT("· 틀리면 술래 팀 모두 잠시 입력할 수 없어요.");
 
     const TCHAR* SeekerRules =
-        TEXT("· 러너들은 단서(숫자) 3개를 모아 이 탈출구의 비밀번호를 풀면 승리해요.\n")
-        TEXT("· 술래도 비밀번호를 맞히면 승리! 단서가 든 물체를 부수고 러너보다 먼저 풀어 보세요.\n")
-        TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요. 틀릴수록 다시 입력하기까지 오래 기다려야 해요.");
+        TEXT("· 러너들은 단서 3개를 모아 이 탈출구의\n")
+        TEXT("   비밀번호를 풀면 승리해요.\n")
+        TEXT("· 술래도 비밀번호를 맞히면 승리!\n")
+        TEXT("   단서가 든 물체를 부수고 먼저 풀어 보세요.\n")
+        TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요.\n")
+        TEXT("· 틀리면 술래 팀 모두 잠시 입력할 수 없어요.\n")
+        TEXT("   틀릴수록 오래 기다려야 해요.");
 
     const TCHAR* PracticeRules =
-        TEXT("· 연습용 탈출구예요. 서로 다른 숫자 3개를 넣어 비밀번호 입력을 연습해 보세요.\n")
-        TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요. 맞혀도 아무 일도 일어나지 않아요.\n")
-        TEXT("· 게임에서는 물체가 부서질 때 나오는 단서(숫자) 3개를 모아 비밀번호를 풀면 그 팀이 승리해요.");
+        TEXT("· 연습용 탈출구예요.\n")
+        TEXT("   서로 다른 숫자 3개로 입력을 연습해 보세요.\n")
+        TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요.\n")
+        TEXT("   맞혀도 아무 일도 일어나지 않아요.\n")
+        TEXT("· 게임에서는 물체가 부서질 때 나오는\n")
+        TEXT("   단서 3개를 모아 비밀번호를 풀면 승리해요.");
 }
 
 void UEscapeGuideWidget::SetPracticeMode(bool bInPractice)
@@ -134,7 +160,6 @@ void UEscapeGuideWidget::BuildTree()
     }
 
     USizeBox* Width = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Width"));
-    Width->SetWidthOverride(CardWidth);
     WidthBox = Width;
     Card->SetContent(Width);
 
@@ -160,8 +185,6 @@ void UEscapeGuideWidget::BuildTree()
 
     ActionText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ActionText"));
     ActionText->SetFont(MakeFont(true, 18, 1));
-    // 카드 폭이 좁아서 긴 안내는 줄을 바꾼다
-    ActionText->SetAutoWrapText(true);
     if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(ActionText))
     {
         S->SetVerticalAlignment(VAlign_Center);
@@ -181,7 +204,7 @@ void UEscapeGuideWidget::BuildTree()
     RulesText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RulesText"));
     RulesText->SetFont(MakeFont(false, 15, 1));
     RulesText->SetColorAndOpacity(FSlateColor(RulesColor));
-    RulesText->SetAutoWrapText(true);
+    RulesText->SetLineHeightPercentage(1.1f);
     if (UVerticalBoxSlot* S = Lines->AddChildToVerticalBox(RulesText))
     {
         S->SetPadding(FMargin(2.f, 10.f, 0.f, 0.f));
@@ -189,7 +212,7 @@ void UEscapeGuideWidget::BuildTree()
 
     ResultText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ResultText"));
     ResultText->SetFont(MakeFont(true, 17, 1));
-    ResultText->SetAutoWrapText(true);
+    ResultText->SetLineHeightPercentage(1.1f);
     ResultText->SetVisibility(ESlateVisibility::Collapsed);
     if (UVerticalBoxSlot* S = Lines->AddChildToVerticalBox(ResultText))
     {
@@ -230,13 +253,9 @@ void UEscapeGuideWidget::ApplyCollapsed()
     }
     if (WidthBox)
     {
-        if (bCollapsed)
+        // 줄을 직접 나눠 두었으므로 폭은 늘 내용에 맞춘다
         {
             WidthBox->ClearWidthOverride();
-        }
-        else
-        {
-            WidthBox->SetWidthOverride(CardWidth);
         }
     }
     if (ToggleText)
@@ -311,7 +330,7 @@ void UEscapeGuideWidget::ApplyState(EState NewState)
     {
     case EState::RunnerNear:
     case EState::SeekerNear:
-        Action = TEXT("탈출구를 보고 우클릭(또는 F): 비밀번호 입력");
+        Action = TEXT("탈출구를 보고 우클릭(F): 비밀번호 입력");
         break;
     case EState::RunnerHiding:
         Action = TEXT("물체에서 나와야 비밀번호를 입력할 수 있어요");
@@ -341,15 +360,13 @@ FString UEscapeGuideWidget::BuildRules(bool bSeeker) const
     // 틀렸을 때 벌칙: 팀 전체가 같이 기다린다(GameState에 팀별로 하나)
     if (bSeeker)
     {
-        return FString(TEXT("· 러너들은 단서(숫자) 3개를 모아 이 탈출구의 비밀번호를 풀면 승리해요.\n"))
-            + TEXT("· 술래도 비밀번호를 맞히면 승리! 단서가 든 물체를 부수고 러너보다 먼저 풀어 보세요.\n")
-            + FString::Printf(TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요. 벌칙으로 술래 팀 모두 다시 입력하기까지 기다려야 하고, 틀릴 때마다 %.0f초씩 늘어나요 (1번 %.0f초, 2번 %.0f초 ...)."),
+        return FString(SeekerRulesHead)
+            + FString::Printf(TEXT("\n   틀릴 때마다 %.0f초씩 늘어나요 (1번 %.0f초, 2번 %.0f초 ...)"),
                 SeekerStep, SeekerStep, SeekerStep * 2.0);
     }
 
-    return FString(TEXT("· 맵 어딘가의 물체 3개에 단서(숫자)가 숨어 있어요. 그 물체가 부서지면 단서가 나와요.\n"))
-        + TEXT("· 단서를 주워 3자리 비밀번호를 맞히면 러너 팀이 탈출해서 승리! (같은 숫자는 두 번 나오지 않아요)\n")
-        + FString::Printf(TEXT("· 틀리면 제자리에 맞은 숫자 개수를 알려 줘요. 벌칙으로 러너 팀 모두 다시 입력하기까지 기다려야 해요: 팀 단서 1개 이하 %.0f초 · 2개 %.0f초 · 3개 %.0f초. 여러 번 틀리면 틀린 횟수 x %.0f초로 늘어나요."),
+    return FString(RunnerRulesHead)
+        + FString::Printf(TEXT("\n   팀 단서 1개 이하 %.0f초 · 2개 %.0f초 · 3개 %.0f초\n   여러 번 틀리면 틀린 횟수 × %.0f초"),
             One, Two, Three, RunnerStep);
 }
 
@@ -360,12 +377,12 @@ void UEscapeGuideWidget::ShowAttemptResult(int32 CorrectCount, bool bSuccess, do
     if (bSuccess)
     {
         ResultHead = bPracticeMode
-            ? FString(TEXT("정답이에요! (연습이라 아무 일도 없어요. 연습 비밀번호가 새로 바뀌었어요)"))
+            ? FString(TEXT("정답이에요! (연습이라 아무 일도 없어요)\n연습 비밀번호가 새로 바뀌었어요."))
             : FString(TEXT("정답이에요!"));
     }
     else
     {
-        ResultHead = FString::Printf(TEXT("틀렸어요! 제자리에 맞은 숫자 %d / %d개."), FMath::Max(0, CorrectCount), FMath::Max(1, CodeLength));
+        ResultHead = FString::Printf(TEXT("틀렸어요! 제자리에 맞은 숫자 %d / %d개"), FMath::Max(0, CorrectCount), FMath::Max(1, CodeLength));
     }
 
     const UWorld* World = GetWorld();
@@ -410,8 +427,8 @@ void UEscapeGuideWidget::RefreshResultText()
     if (!bResultSuccess)
     {
         Line += Seconds > 0
-            ? FString::Printf(TEXT(" 벌칙: %d초 뒤에 다시 입력할 수 있어요."), Seconds)
-            : FString(TEXT(" 지금 다시 입력할 수 있어요."));
+            ? FString::Printf(TEXT("\n벌칙: %d초 뒤에 다시 입력할 수 있어요."), Seconds)
+            : FString(TEXT("\n지금 다시 입력할 수 있어요."));
     }
     ResultText->SetText(FText::FromString(Line));
     ResultText->SetColorAndOpacity(FSlateColor(bResultSuccess ? ResultRight : ResultWrong));

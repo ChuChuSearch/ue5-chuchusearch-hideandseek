@@ -2302,7 +2302,8 @@ void AMyPlayerController::ShowPasswordInputUI()
         PasswordInputWidgetInstance = CreateWidget<UUserWidget>(this, WBP_PasswordInput);
         if (!PasswordInputWidgetInstance) return;
 
-        PasswordInputWidgetInstance->AddToViewport();
+        // 탈출구 안내 카드(20)·강제 교체 카드 등 게임 안내보다 위에 띄운다
+        PasswordInputWidgetInstance->AddToViewport(870);
     }
 
     FInputModeGameAndUI Mode;

@@ -453,14 +453,17 @@ void AMyPlayerController::UpdateControlsGuide()
 
     if (IsInWaitRoomMap())
     {
-        // 로비 맵: 연습 역할에 맞는 조작법(러너 연습은 로비 조작법에 숨기 포함)
+        // 로비 맵: 연습 역할에 맞는 조작법. 러너를 지망했으면 러너 조작법(+로비 조작)을 보여 준다.
+        const AMyPlayerState* LobbyPS = GetPlayerState<AMyPlayerState>();
+        const bool bRunnerWish = LobbyPS && LobbyPS->GetPreference() == ERolePreference::RunnerWish;
         if (GetGhostCharacter())
         {
             GuideRole = EGuideRole::Ghost;
         }
         else if (const AMyCharacter* LobbyMC = GetMyCharacter())
         {
-            GuideRole = LobbyMC->IsSeeker() ? EGuideRole::Seeker : EGuideRole::Lobby;
+            GuideRole = LobbyMC->IsSeeker() ? EGuideRole::Seeker
+                : (bRunnerWish ? EGuideRole::LobbyRunner : EGuideRole::Lobby);
         }
     }
     else if (bGameMap && !bEnded)

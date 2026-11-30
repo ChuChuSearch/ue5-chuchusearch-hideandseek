@@ -14,7 +14,8 @@ enum class EGuideRole : uint8
     Runner,
     Seeker,
     Ghost,
-    Lobby   // 대기실 로비 맵에서 돌아다닐 때
+    Lobby,        // 대기실 로비 맵에서 돌아다닐 때
+    LobbyRunner,  // 로비에서 러너를 지망했을 때(러너 조작 + 로비 조작)
 };
 
 // 역할별 조작법 안내(화면 왼쪽 아래). 역할이 바뀌면 펼쳐서 보여주고,

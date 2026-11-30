@@ -1,5 +1,7 @@
 <div align="center">
 
+![ChuChuSearch 메인 화면](docs/images/main_screen.png)
+
 # 🔍 ChuChuSearch · 쮸쮸서치
 
 **물체로 변신해 숨고, 마법으로 찾아내는 3인칭 멀티플레이 숨바꼭질**

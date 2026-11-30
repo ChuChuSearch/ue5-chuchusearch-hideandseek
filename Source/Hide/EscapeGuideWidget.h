@@ -23,6 +23,12 @@ public:
     // 비밀번호를 넣은 결과(맞은 개수, 성공, 다시 입력까지 남은 시간)를 카드에 보여 준다
     void ShowAttemptResult(int32 CorrectCount, bool bSuccess, double CooldownSeconds, int32 CodeLength);
 
+    // G: 안내를 한 줄로 접기 / 다시 펴기. 고른 상태는 다음 실행에도 기억한다.
+    void ToggleCollapsed();
+
+    // 지금 화면에 카드가 떠 있는지(탈출구 근처)
+    bool IsShowing() const { return State != EState::Hidden; }
+
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
     virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -50,6 +56,16 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UTextBlock> RulesText;
+
+    // 오른쪽 위 "[G] 안내 접기/펴기"
+    UPROPERTY(Transient)
+    TObjectPtr<UTextBlock> ToggleText;
+
+    UPROPERTY(Transient)
+    TObjectPtr<class USizeBox> WidthBox;
+
+    bool bCollapsed = false;
+    void ApplyCollapsed();
 
     // 마지막 입력 결과 + 다시 입력까지 남은 시간
     UPROPERTY(Transient)

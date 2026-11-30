@@ -527,6 +527,9 @@ private:
     void UpdateControlsGuide();
     void ToggleControlsGuide();
 
+    // G: 탈출구 안내 접기/펴기(탈출구 근처에서만)
+    void ToggleEscapeGuide();
+
     // ===== 점수판(게임 맵에서 Tab을 누르고 있는 동안) =====
     UPROPERTY(Transient)
     UScoreboardWidget* ScoreboardWidget = nullptr;

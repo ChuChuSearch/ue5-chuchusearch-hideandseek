@@ -190,6 +190,7 @@ void AMyPlayerController::SetupInputComponent()
         InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AMyPlayerController::ToggleSettingsMenu);
         InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &AMyPlayerController::ToggleSettingsMenu);
         InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AMyPlayerController::ToggleControlsGuide);
+        InputComponent->BindKey(EKeys::G, IE_Pressed, this, &AMyPlayerController::ToggleEscapeGuide);
         InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &AMyPlayerController::ShowScoreboard);
         InputComponent->BindKey(EKeys::Tab, IE_Released, this, &AMyPlayerController::HideScoreboard);
         InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AMyPlayerController::OnEnterPressed);
@@ -499,6 +500,15 @@ void AMyPlayerController::UpdateControlsGuide()
     }
 
     ControlsGuideWidget->SetRole(GuideRole);
+}
+
+void AMyPlayerController::ToggleEscapeGuide()
+{
+    // 탈출구 근처라서 카드가 떠 있을 때만 접고 편다
+    if (EscapeGuideWidget && EscapeGuideWidget->IsShowing())
+    {
+        EscapeGuideWidget->ToggleCollapsed();
+    }
 }
 
 void AMyPlayerController::ToggleControlsGuide()

@@ -17,6 +17,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "EngineUtils.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Styling/CoreStyle.h"
 
 namespace
@@ -55,6 +56,11 @@ namespace
     constexpr float DoorRefreshSeconds = 2.f;
 
     constexpr float CardWidth = 600.f;
+
+    // 접기 상태 저장 위치(GameUserSettings)
+    const TCHAR* ConfigSection = TEXT("Hide.EscapeGuide");
+    const TCHAR* CollapsedKey = TEXT("Collapsed");
+    const FLinearColor ToggleColor = Hex(236, 236, 246, 170);
 
     // 화면 아래에서 띄우는 높이(아래쪽 조작 안내와 겹치지 않게)
     constexpr float BottomOffset = 150.f;
@@ -128,6 +134,7 @@ void UEscapeGuideWidget::BuildTree()
 
     USizeBox* Width = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Width"));
     Width->SetWidthOverride(CardWidth);
+    WidthBox = Width;
     Card->SetContent(Width);
 
     UVerticalBox* Lines = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Lines"));
@@ -159,6 +166,15 @@ void UEscapeGuideWidget::BuildTree()
         S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     }
 
+    ToggleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ToggleText"));
+    ToggleText->SetFont(MakeFont(false, 14, 1));
+    ToggleText->SetColorAndOpacity(FSlateColor(ToggleColor));
+    if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(ToggleText))
+    {
+        S->SetVerticalAlignment(VAlign_Center);
+        S->SetPadding(FMargin(14.f, 0.f, 0.f, 0.f));
+    }
+
     RulesText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("RulesText"));
     RulesText->SetFont(MakeFont(false, 15, 1));
     RulesText->SetColorAndOpacity(FSlateColor(RulesColor));
@@ -177,10 +193,53 @@ void UEscapeGuideWidget::BuildTree()
         S->SetPadding(FMargin(2.f, 10.f, 0.f, 0.f));
     }
 
+    // 지난번에 접어 두었으면 접힌 채로 시작
+    if (GConfig)
+    {
+        GConfig->GetBool(ConfigSection, CollapsedKey, bCollapsed, GGameUserSettingsIni);
+    }
+    ApplyCollapsed();
+
     // 클릭을 막지 않는다. 평소에는 카드만 숨긴다(위젯 자체를 숨기면 틱이 멈춘다).
     SetVisibility(ESlateVisibility::HitTestInvisible);
     Card->SetVisibility(ESlateVisibility::Collapsed);
     State = EState::Hidden;
+}
+
+void UEscapeGuideWidget::ToggleCollapsed()
+{
+    bCollapsed = !bCollapsed;
+    ApplyCollapsed();
+
+    if (GConfig)
+    {
+        GConfig->SetBool(ConfigSection, CollapsedKey, bCollapsed, GGameUserSettingsIni);
+        GConfig->Flush(false, GGameUserSettingsIni);
+    }
+}
+
+void UEscapeGuideWidget::ApplyCollapsed()
+{
+    // 접으면 규칙 설명을 숨기고 한 줄(탈출구 + 지금 할 일)만 남긴다. 입력 결과/벌칙 줄은 계속 보인다.
+    if (RulesText)
+    {
+        RulesText->SetVisibility(bCollapsed ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    }
+    if (WidthBox)
+    {
+        if (bCollapsed)
+        {
+            WidthBox->ClearWidthOverride();
+        }
+        else
+        {
+            WidthBox->SetWidthOverride(CardWidth);
+        }
+    }
+    if (ToggleText)
+    {
+        ToggleText->SetText(FText::FromString(bCollapsed ? TEXT("[G] 안내 펴기") : TEXT("[G] 안내 접기")));
+    }
 }
 
 UEscapeGuideWidget::EState UEscapeGuideWidget::ResolveState()

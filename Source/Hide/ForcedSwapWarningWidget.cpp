@@ -8,7 +8,6 @@
 #include "Components/Border.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
-#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -42,20 +41,20 @@ namespace
     const FLinearColor TitleWarn = Hex(255, 200, 90);
     const FLinearColor TitleDanger = Hex(255, 120, 110);
     const FLinearColor ReasonColor = Hex(236, 236, 246);
+    const FLinearColor RuleColor = Hex(236, 236, 246, 175);
 
     // 1페이즈가 이만큼(초) 남았을 때부터 예고
     constexpr float PreWarnSeconds = 15.f;
 
-    // 시간 바를 못 찾았을 때 쓰는 높이 / 시간 바 아래 간격
-    constexpr float FallbackTop = 190.f;
-    constexpr float AnchorGap = 10.f;
+    // 카드 위치: 화면 오른쪽, 위에서 화면 높이의 이 비율만큼 내려온 곳
+    // (위 가운데 시간 바·잡힘 알림, 오른쪽 가운데 탈출구 안내, 아래쪽 단서/하트 칸과 겹치지 않는 자리)
+    constexpr float TopRatio = 0.18f;
+    constexpr float RightOffset = 28.f;
 
-    constexpr float CardWidth = 560.f;
-
-    // 강제 교체 규칙 설명(왜 바꿔야 하는지)
+    // 강제 교체 규칙 설명(왜 바꿔야 하는지). 자동 줄바꿈 대신 뜻이 끊기지 않게 직접 나눈다.
     const TCHAR* RuleReason =
-        TEXT("숨는 시간·1페이즈에 숨었던 물체는 2페이즈부터 쓸 수 없어요.\n")
-        TEXT("한 물체에만 끝까지 숨어 있지 못하게 해서, 술래에게도 찾을 기회를 주는 규칙이에요.");
+        TEXT("1페이즈까지 숨었던 물체는 2페이즈에 못 써요.\n")
+        TEXT("한 곳에만 숨어 있지 못하게 하는 규칙이에요.");
 }
 
 TSharedRef<SWidget> UForcedSwapWarningWidget::RebuildWidget()
@@ -77,20 +76,16 @@ void UForcedSwapWarningWidget::BuildTree()
     WidgetTree->RootWidget = Root;
 
     Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Card"));
-    Card->SetPadding(FMargin(22.f, 10.f, 22.f, 12.f));
+    Card->SetPadding(FMargin(18.f, 10.f, 20.f, 12.f));
     if (UOverlaySlot* S = Root->AddChildToOverlay(Card))
     {
-        S->SetHorizontalAlignment(HAlign_Center);
+        S->SetHorizontalAlignment(HAlign_Right);
         S->SetVerticalAlignment(VAlign_Top);
-        S->SetPadding(FMargin(0.f, FallbackTop, 0.f, 0.f));
+        S->SetPadding(FMargin(0.f, 200.f, RightOffset, 0.f));
     }
 
-    USizeBox* Width = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Width"));
-    Width->SetMaxDesiredWidth(CardWidth);
-    Card->SetContent(Width);
-
     UVerticalBox* Lines = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Lines"));
-    Width->SetContent(Lines);
+    Card->SetContent(Lines);
 
     auto MakeFont = [this](bool bBold, int32 Size, int32 Outline)
     {
@@ -102,21 +97,30 @@ void UForcedSwapWarningWidget::BuildTree()
     };
 
     TitleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Title"));
-    TitleText->SetFont(MakeFont(true, 24, 2));
-    TitleText->SetJustification(ETextJustify::Center);
+    TitleText->SetFont(MakeFont(true, 20, 2));
     if (UVerticalBoxSlot* S = Lines->AddChildToVerticalBox(TitleText))
     {
-        S->SetHorizontalAlignment(HAlign_Center);
+        S->SetHorizontalAlignment(HAlign_Left);
     }
 
+    // 지금 할 일. 문장 단위로 직접 줄을 나눠 두고 자동 줄바꿈은 쓰지 않는다(말 중간에서 끊기지 않게).
     ReasonText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Reason"));
     ReasonText->SetFont(MakeFont(false, 15, 1));
     ReasonText->SetColorAndOpacity(FSlateColor(ReasonColor));
-    ReasonText->SetJustification(ETextJustify::Center);
-    ReasonText->SetAutoWrapText(true);
+    ReasonText->SetLineHeightPercentage(1.1f);
     if (UVerticalBoxSlot* S = Lines->AddChildToVerticalBox(ReasonText))
     {
-        S->SetHorizontalAlignment(HAlign_Center);
+        S->SetHorizontalAlignment(HAlign_Left);
+        S->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
+    }
+
+    RuleText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Rule"));
+    RuleText->SetFont(MakeFont(false, 13, 1));
+    RuleText->SetColorAndOpacity(FSlateColor(RuleColor));
+    RuleText->SetLineHeightPercentage(1.1f);
+    if (UVerticalBoxSlot* S = Lines->AddChildToVerticalBox(RuleText))
+    {
+        S->SetHorizontalAlignment(HAlign_Left);
         S->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
     }
 
@@ -124,11 +128,6 @@ void UForcedSwapWarningWidget::BuildTree()
     SetVisibility(ESlateVisibility::HitTestInvisible);
     Card->SetVisibility(ESlateVisibility::Collapsed);
     Mode = EMode::Hidden;
-}
-
-UWidget* UForcedSwapWarningWidget::GetCardWidget() const
-{
-    return Card.Get();
 }
 
 UForcedSwapWarningWidget::EMode UForcedSwapWarningWidget::ResolveMode(int32& OutSeconds) const
@@ -194,28 +193,32 @@ void UForcedSwapWarningWidget::ApplyMode(EMode NewMode)
         bDanger ? DangerLine : (bInfo ? InfoLine : WarnLine), 3.f));
     TitleText->SetColorAndOpacity(FSlateColor(bDanger ? TitleDanger : TitleWarn));
 
-    FString Reason;
+    // 한 줄에는 짧은 한 문장만
+    const TCHAR* Reason = TEXT("");
     switch (NewMode)
     {
     case EMode::PreWarn:
-        Reason = FString(TEXT("곧 강제 교체가 시작돼요. 지금 숨은 물체에서 나와 다른 물체로 옮길 준비를 하세요.\n")) + RuleReason;
+        Reason = TEXT("지금 숨은 물체에서 곧 나와야 해요.\n")
+            TEXT("다른 물체로 옮길 준비를 하세요.");
         break;
     case EMode::MustMove:
-        Reason = FString(TEXT("시간 안에 다른 물체로 옮기지 않으면 아무 물체로 강제로 바뀌어요!\n")) + RuleReason;
+        Reason = TEXT("시간 안에 다른 물체로 옮기세요.\n")
+            TEXT("못 옮기면 아무 물체로 강제로 바뀌어요!");
         break;
     case EMode::RunnerSafe:
-        Reason = FString(TEXT("지금 숨은 물체는 괜찮아요. 1페이즈에 썼던 물체로는 다시 들어가지 마세요.\n")) + RuleReason;
+        Reason = TEXT("지금 숨은 물체는 괜찮아요.\n")
+            TEXT("1페이즈에 쓴 물체로는 다시 들어가지 마세요.");
         break;
     case EMode::Seeker:
-        Reason = TEXT("숨는 사람들이 1페이즈에 숨었던 물체를 떠나 다른 물체로 옮기는 중이에요.\n")
-            TEXT("한 곳에만 계속 숨어 있지 못하게 하는 규칙이에요. 움직이는 물체를 노려 보세요!");
+        Reason = TEXT("숨는 사람들이 다른 물체로 옮기는 중이에요.\n")
+            TEXT("움직이는 물체를 노려 보세요!");
         break;
     default:
-        Reason = TEXT("숨는 사람들이 1페이즈에 숨었던 물체를 떠나 다른 물체로 옮기는 중이에요.\n")
-            TEXT("한 곳에만 계속 숨어 있지 못하게 하는 규칙이에요.");
+        Reason = TEXT("숨는 사람들이 다른 물체로 옮기는 중이에요.");
         break;
     }
     ReasonText->SetText(FText::FromString(Reason));
+    RuleText->SetText(FText::FromString(RuleReason));
 
     Card->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
@@ -228,23 +231,12 @@ void UForcedSwapWarningWidget::UpdateTop(const FGeometry& MyGeometry)
         return;
     }
 
-    float Top = FallbackTop;
-    const UWidget* Anchor = TopAnchor.Get();
-    if (Anchor && Anchor->IsVisible())
-    {
-        const FGeometry& AnchorGeometry = Anchor->GetCachedGeometry();
-        const FVector2D AnchorSize = AnchorGeometry.GetLocalSize();
-        if (AnchorSize.Y > 1.f)
-        {
-            const FVector2D Bottom = AnchorGeometry.LocalToAbsolute(FVector2D(0.f, AnchorSize.Y));
-            Top = MyGeometry.AbsoluteToLocal(Bottom).Y + AnchorGap;
-        }
-    }
-
-    if (FMath::Abs(Top - AppliedTop) > 0.5f)
+    // 화면 크기에 맞춰 오른쪽 위쪽(높이의 TopRatio 지점)에 둔다
+    const float Top = FMath::RoundToFloat(MyGeometry.GetLocalSize().Y * TopRatio);
+    if (Top > 1.f && FMath::Abs(Top - AppliedTop) > 0.5f)
     {
         AppliedTop = Top;
-        CardSlot->SetPadding(FMargin(0.f, Top, 0.f, 0.f));
+        CardSlot->SetPadding(FMargin(0.f, Top, RightOffset, 0.f));
     }
 }
 
@@ -273,7 +265,7 @@ void UForcedSwapWarningWidget::NativeTick(const FGeometry& MyGeometry, float InD
         switch (Mode)
         {
         case EMode::PreWarn:  Title = FString::Printf(TEXT("%d초 뒤 강제 교체!"), Seconds); break;
-        case EMode::MustMove: Title = FString::Printf(TEXT("강제 교체! 다른 물체로 옮기세요 (%d초)"), Seconds); break;
+        case EMode::MustMove: Title = FString::Printf(TEXT("강제 교체! 다른 물체로 (%d초)"), Seconds); break;
         default:              Title = FString::Printf(TEXT("강제 교체 시간 (%d초)"), Seconds); break;
         }
         TitleText->SetText(FText::FromString(Title));

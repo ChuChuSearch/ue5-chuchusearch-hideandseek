@@ -8,7 +8,7 @@ class UBorder;
 class UTextBlock;
 class UWidget;
 
-// 강제 교체 경고 카드(위쪽 시간 바 바로 아래).
+// 강제 교체 경고 카드(화면 오른쪽 위쪽. 가운데를 가리지 않게).
 // - 1페이즈 끝나기 조금 전: 물체에 숨어 있는 러너에게 "곧 강제 교체" 예고
 // - 강제 교체 단계: 옮겨야 하는 러너에게는 빨간 경고 + 남은 시간, 나머지 사람에게는 무슨 일인지 설명
 // 왜 바꿔야 하는지(한 물체에만 계속 숨어 있지 않게)도 함께 보여 준다.
@@ -21,12 +21,6 @@ class HIDE_API UForcedSwapWarningWidget : public UUserWidget
 public:
     // 서버가 알려 준 "지금 숨은 물체를 옮겨야 함" 여부(강제 교체 단계에서만 의미 있음)
     void SetMustMove(bool bInMustMove) { bMustMove = bInMustMove; }
-
-    // 카드를 이 위젯(시간 바) 바로 아래에 띄운다
-    void SetTopAnchor(UWidget* InAnchor) { TopAnchor = InAnchor; }
-
-    // 경고 카드(다른 알림을 이 아래로 내릴 때 쓴다. 숨어 있으면 Collapsed)
-    UWidget* GetCardWidget() const;
 
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -57,13 +51,16 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UTextBlock> ReasonText;
 
+    // 왜 바꿔야 하는지(규칙 설명). 조금 작고 흐리게.
+    UPROPERTY(Transient)
+    TObjectPtr<UTextBlock> RuleText;
+
     UPROPERTY(Transient)
     TObjectPtr<UObject> BoldFont;
 
     UPROPERTY(Transient)
     TObjectPtr<UObject> LightFont;
 
-    TWeakObjectPtr<UWidget> TopAnchor;
     float AppliedTop = -1.f;
 
     EMode Mode = EMode::Hidden;

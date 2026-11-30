@@ -423,12 +423,13 @@ private:
     UPROPERTY(EditDefaultsOnly, Category = "Sound|Music")
     USoundBase* FeverMusic = nullptr;
 
+    // 게임 중 배경음(숨는 시간/페이즈/피버) 음량. 0.25일 때는 로비(최종 2.0)의 1/8이라 효과음에 묻혀 거의 안 들렸다.
     UPROPERTY(EditDefaultsOnly, Category = "Sound|Music", meta = (ClampMin = "0.0"))
-    float MusicVolume = 0.25f;
+    float MusicVolume = 1.0f;
 
-    // 대기실 배경음만 따로 더 키운다(MusicVolume에 곱함). 대기실은 다른 소리가 거의 없어 0.5로는 너무 작게 들렸다. 처음 값의 2배(최종 음량 2.0).
+    // 대기실 배경음 배율(MusicVolume에 곱함). 로비 최종 음량 2.0은 그대로.
     UPROPERTY(EditDefaultsOnly, Category = "Sound|Music", meta = (ClampMin = "0.0"))
-    float WaitRoomMusicVolumeScale = 8.0f;
+    float WaitRoomMusicVolumeScale = 2.0f;
 
     UPROPERTY(EditDefaultsOnly, Category = "Sound|Music", meta = (ClampMin = "0.0"))
     float MusicFadeSeconds = 1.0f;

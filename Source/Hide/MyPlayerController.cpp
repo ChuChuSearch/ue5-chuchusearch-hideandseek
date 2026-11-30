@@ -364,9 +364,8 @@ UEliminationNoticeWidget* AMyPlayerController::EnsureNoticeWidget()
     }
     if (EliminationNoticeWidget)
     {
-        // 위쪽 시간 바 바로 아래에, 강제 교체 경고가 떠 있으면 그 아래에 띄운다
-        EliminationNoticeWidget->SetTopAnchors(GetTopTimeBarWidget(),
-            ForcedSwapWarningWidget ? ForcedSwapWarningWidget->GetCardWidget() : nullptr);
+        // 위쪽 시간 바 바로 아래에 띄운다(강제 교체 경고는 오른쪽에 따로 뜬다)
+        EliminationNoticeWidget->SetTopAnchors(GetTopTimeBarWidget(), nullptr);
     }
     return EliminationNoticeWidget;
 }
@@ -2009,10 +2008,6 @@ void AMyPlayerController::ShowGameRoomUI()
         {
             ForcedSwapWarningWidget->AddToViewport(840);
         }
-    }
-    if (ForcedSwapWarningWidget)
-    {
-        ForcedSwapWarningWidget->SetTopAnchor(GetTopTimeBarWidget());
     }
 
     // 탈출구 가까이 가면 규칙과 입력 방법을 알려 준다

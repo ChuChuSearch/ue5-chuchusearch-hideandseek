@@ -702,7 +702,7 @@ void UScoreboardWidget::RebuildHelp()
     });
 
     UTextBlock* Note = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-    Note->SetText(FText::FromString(TEXT("멀리 도망만 다니면 점수가 없어요.\n피버 타임에는 숨는 사람 위치에서 주기적으로 호루라기 소리가 나요.")));
+    Note->SetText(FText::FromString(TEXT("멀리 도망만 다니면 점수가 없어요.\n피버 타임에는 10초마다 살아 있는 러너 위치에서 호루라기 소리가 나요.")));
     Note->SetFont(MakeFont(false, 12));
     Note->SetColorAndOpacity(FSlateColor(SubLabelColor));
     Note->SetAutoWrapText(true);

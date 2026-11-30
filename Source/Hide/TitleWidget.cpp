@@ -344,6 +344,29 @@ void UTitleWidget::BuildTree()
         S->SetAutoSize(true);
     }
 
+    // ----- 왼쪽 아래: 게임 버전(DefaultGame.ini의 ProjectVersion). 서버와 버전이 달라 접속이 안 될 때 비교용. -----
+    {
+        FString Version;
+        if (GConfig)
+        {
+            GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni);
+        }
+        if (!Version.IsEmpty())
+        {
+            UTextBlock* VersionText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("VersionText"));
+            VersionText->SetText(FText::FromString(FString::Printf(TEXT("v%s"), *Version)));
+            VersionText->SetFont(MakeFont(true, 16, FLinearColor(0.f, 0.f, 0.f, 0.75f), 2));
+            VersionText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, 1.f, 1.f, 0.9f)));
+            if (UCanvasPanelSlot* S = Root->AddChildToCanvas(VersionText))
+            {
+                S->SetAnchors(FAnchors(0.f, 1.f));
+                S->SetAlignment(FVector2D(0.0, 1.0));
+                S->SetPosition(FVector2D(28.f, -24.f));
+                S->SetAutoSize(true);
+            }
+        }
+    }
+
     // 지난번에 쓴 닉네임 / 주소 채우기(같은 실행 중에는 로컬 플레이어에 기억된 닉네임이 우선)
     FString SavedNick;
     FString SavedAddress;

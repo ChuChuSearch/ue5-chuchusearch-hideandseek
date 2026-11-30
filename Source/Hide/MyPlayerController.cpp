@@ -3091,7 +3091,7 @@ void AMyPlayerController::UpdateRuleTips()
         if (Phase == EGamePhase::FeverTime)
         {
             RuleTipWidget->ShowTip(TEXT("FeverSeeker"), TEXT("피버 타임!"),
-                TEXT("10초마다 러너가 숨은 자리에서 호루라기가 울려요.\n")
+                TEXT("10초마다 살아 있는 러너 자리에서 호루라기가 울려요.\n")
                 TEXT("소리를 따라가 찾으세요!\n")
                 TEXT("이번 시간이 끝나면 러너 팀이 이겨요."), true);
         }

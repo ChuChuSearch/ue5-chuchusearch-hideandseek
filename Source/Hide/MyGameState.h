@@ -55,7 +55,6 @@ enum class EGameEndReason : uint8
     AllRunnersOut,  // 러너 전멸
     TimeUp,         // 피버 타임까지 버팀
     CodeSolved,     // 탈출구 비밀번호 해제
-    RunnerExit,     // 단서를 모아 탈출
     TeamLeft,       // 상대 팀이 모두 나감
 };
 

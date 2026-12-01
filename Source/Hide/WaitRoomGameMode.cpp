@@ -811,6 +811,14 @@ bool AWaitRoomGameMode::TryStartGame(APlayerController* RequestPC, FString* OutF
     const FString TravelURL = BuildGameTravelURL();
     if (!GetWorld()->ServerTravel(TravelURL, false))
     {
+        // 이동 예약이 실패하면 방금 정한 역할을 되돌린다(로비에 최종 역할이 남지 않게)
+        for (APlayerState* PS : GameState->PlayerArray)
+        {
+            if (AMyPlayerState* MPS = Cast<AMyPlayerState>(PS))
+            {
+                MPS->SetFinalRole_Server(EFinalRole::None);
+            }
+        }
         return false;
     }
 

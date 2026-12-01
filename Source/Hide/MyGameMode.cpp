@@ -869,27 +869,6 @@ void AMyGameMode::ReturnToWaitRoom()
     GetWorld()->ServerTravel(TravelURL, false);
 }
 
-void AMyGameMode::NotifyRunnerReachedSpecialExit(AMyCharacter* Runner)
-{
-    if (!HasAuthority() || bGameEnded || !IsValid(Runner))
-    {
-        return;
-    }
-
-    if (Runner->IsSeeker() || Runner->IsEliminated())
-    {
-        return;
-    }
-
-    const AMyGameState* GS = GetGameState<AMyGameState>();
-    if (!GS || GS->CountRunnerTeamCollectedClues() < RequiredCluesForRunnerExit)
-    {
-        return;
-    }
-
-    EndGameWithWinner(EFinalRole::Runner, EGameEndReason::RunnerExit);
-}
-
 void AMyGameMode::StartGameTimeline()
 {
     if (!HasAuthority() || bGameEnded)

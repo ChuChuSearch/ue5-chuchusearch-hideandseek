@@ -280,7 +280,6 @@ bool UResultScoreWidget::TryBuildContent()
         case EGameEndReason::AllRunnersOut: ReasonLine = TEXT("술래 팀이 러너를 모두 찾아냈어요!"); break;
         case EGameEndReason::TimeUp:        ReasonLine = TEXT("러너 팀이 끝까지 버텨 냈어요! (시간 종료)"); break;
         case EGameEndReason::CodeSolved:    ReasonLine = bRunnersWon ? TEXT("러너 팀이 탈출구 비밀번호를 풀었어요!") : TEXT("술래 팀이 탈출구 비밀번호를 풀었어요!"); break;
-        case EGameEndReason::RunnerExit:    ReasonLine = TEXT("러너 팀이 단서를 모아 탈출했어요!"); break;
         case EGameEndReason::TeamLeft:      ReasonLine = TEXT("상대 팀이 모두 나가서 게임이 끝났어요."); break;
         default: break;
         }

@@ -206,7 +206,8 @@ void AMyPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
     DOREPLIFETIME(AMyPlayerState, FinalRole);
     DOREPLIFETIME(AMyPlayerState, bIsHost);
     DOREPLIFETIME(AMyPlayerState, LobbyJoinOrder);
-    DOREPLIFETIME(AMyPlayerState, CollectedClueNumbers);
+    // 모은 숫자는 본인 화면에만 필요하다. 전원에게 보내면 술래 클라이언트가 러너의 숫자를 알 수 있었다(K-4).
+    DOREPLIFETIME_CONDITION(AMyPlayerState, CollectedClueNumbers, COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AMyPlayerState, PositionedClueNumbers, COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AMyPlayerState, ScoreStats, COND_OwnerOnly);
     DOREPLIFETIME(AMyPlayerState, RevealedScoreStats);

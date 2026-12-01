@@ -58,9 +58,6 @@ public:
     void RegisterPhase1PossessedProp(APropBase* Prop);
     bool IsPhase1PossessedProp(const APropBase* Prop) const;
 
-    UFUNCTION(BlueprintCallable, Category = "Victory")
-    void NotifyRunnerReachedSpecialExit(AMyCharacter* Runner);
-
     UFUNCTION(BlueprintImplementableEvent, Category = "Victory")
     void OnCodeVictory(EFinalRole WinningRole);
 
@@ -141,9 +138,6 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, Category = "Forced Swap")
     TArray<TSubclassOf<APropBase>> ForcedSwapPropClasses;
-
-    UPROPERTY(EditDefaultsOnly, Category = "Victory")
-    int32 RequiredCluesForRunnerExit = 3;
 
     UPROPERTY(EditDefaultsOnly, Category = "Testing|Return To Wait Room")
     bool bAutoReturnToWaitRoom = true;

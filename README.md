@@ -1,14 +1,12 @@
 <div align="center">
 
-![ChuChuSearch 메인 화면](docs/images/main_screen.png)
-
 # 🔍 ChuChuSearch · 쮸쮸서치
 
 **물체로 변신해 숨고, 마법으로 찾아내는 3인칭 멀티플레이 숨바꼭질**
 
 [![Latest Release](https://img.shields.io/github/v/release/ChuChuSearch/ue5-chuchusearch-hideandseek?label=Release&logo=github&color=2EA043)](https://github.com/ChuChuSearch/ue5-chuchusearch-hideandseek/releases/latest) ![Unreal Engine 5.4](https://img.shields.io/badge/Unreal_Engine-5.4-0E1128?logo=unrealengine) ![C++20](https://img.shields.io/badge/C++-20-00599C?logo=cplusplus) ![Multiplayer](https://img.shields.io/badge/Multiplayer-Listen_%7C_Dedicated-8A2BE2) ![Windows](https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows)
 
-[![ChuChuSearch Gameplay](https://img.youtube.com/vi/NzZujXlLXhQ/maxresdefault.jpg)](https://youtu.be/NzZujXlLXhQ)
+[![ChuChuSearch 메인 화면 (클릭하면 플레이 영상)](docs/images/main_screen.png)](https://youtu.be/NzZujXlLXhQ)
 
 </div>
 
@@ -141,6 +139,7 @@ flowchart LR
 
 - **유령**: 탈락한 러너는 로우폴리 천 유령이 되어 부서진 물체를 골라 다시 놓아 술래를 속임 (물체 썸네일 버튼, 10초마다 배치)
   - 유령은 유령끼리만 보이고, 유령 메시는 에디터 스크립트(Geometry Script)로 직접 생성
+  - 유령이 되면 HUD 하트 옆 얼굴도 천 유령 얼굴로 바뀜
 ![탈락 후 유령으로 전환된 플레이어 화면](docs/images/ghost.jpg)
 
 *유령 상태의 비행 시점과 역할별 조작 안내*
@@ -189,7 +188,8 @@ flowchart LR
 
 - 단계별 배경음(숨는 시간·추격·피버)과 단계 전환 알림음, 경기 종료 직전 초읽기
 - 로비 출발과 숨는 시간 끝의 **3·2·1 카운트다운 효과음**, 걸을 때 나는 **발소리**
-  - 효과음은 코드로 직접 합성한 WAV를 가져와 사용
+  - 카운트다운·발소리 효과음은 코드로 직접 합성한 WAV를 가져와 사용
+- 빙의·해제·유령 배치·승리·패배·UI 호버 효과음은 카툰풍으로 통일
 - **카툰 하늘**: 띠 그라데이션·구름·해를 그리는 하늘 재질을 직접 만들어 셀 셰이딩 맵과 톤을 맞춤
 
 </details>
@@ -202,6 +202,7 @@ flowchart LR
 처음 화면, 로비 HUD, 채팅·참가자 목록, 설정 창, 점수판, 조작법 안내, 결과 화면 등
 대부분의 UI를 **위젯 블루프린트 없이 C++(UMG)로 직접 구성**했습니다.
 
+- **오프닝 영상**: 게임을 켜면 영상 속 하트에서 로고가 튀어나와 제자리로 날아가며 처음 화면이 나타남 (클릭·아무 키로 건너뛰기, 재접속 때는 생략)
 - 같은 톤의 크림색 패널·리본 제목·둥근 버튼을 코드로 통일
 - 마우스 감도·상하 반전, 그래픽, 음량(마스터·배경음·효과음) 설정과 탭별 초기화
 - 맵이 바뀌어도 끊기지 않는 배경음(`GameInstanceSubsystem`)
@@ -233,6 +234,8 @@ flowchart TB
 - **맵 이동**: 로비 → 게임은 Seamless Travel, 게임 → 로비는 재접속 방식으로 상태를 깨끗하게 초기화
 - **재접속 복원**: 게임 중 끊긴 플레이어가 돌아오면 역할·단서·캐릭터 복원 (팀 전원 이탈 시 60초 유예)
 - **서버 권한 검증**: 빙의·파괴·공격·닉네임·채팅을 서버에서 다시 검사 (도배·사칭 방지)
+  - 숨는 시간 술래 이동은 입력뿐 아니라 서버의 이동 컴포넌트에서도 고정
+  - 같은 닉네임이 이미 있으면 뒤에 `#숫자 3자리`를 붙여 구분
 - **접속 안내**: 방이 가득 참, 게임 진행 중, 버전 불일치, 연결 끊김을 구분해 팝업 안내, 접속 취소 지원
 
 ![연결 끊김 및 60초 재접속 유예](docs/images/reconnect.jpg)

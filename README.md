@@ -22,7 +22,7 @@
 
 ## 📌 프로젝트 개요
 
-![Genre Hide & Seek](https://img.shields.io/badge/Genre-Hide_%26_Seek-FF7F7F) ![Players Multiplayer](https://img.shields.io/badge/Players-Multiplayer-8A2BE2) ![Period 2026.04 ~ 2026.12](https://img.shields.io/badge/Period-2026.04_~_2026.12-555555) ![Role Programming (Solo)](https://img.shields.io/badge/Role-Programming_%28Solo%29-00599C?logo=cplusplus)
+![Genre Hide & Seek](https://img.shields.io/badge/Genre-Hide_%26_Seek-FF7F7F) ![Players Multiplayer](https://img.shields.io/badge/Players-Multiplayer-8A2BE2) ![Period 2026.05 ~ 2026.12](https://img.shields.io/badge/Period-2026.05_~_2026.12-555555) ![Role Programming (Solo)](https://img.shields.io/badge/Role-Programming_%28Solo%29-00599C?logo=cplusplus)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -112,7 +112,7 @@ flowchart LR
 
 </details>
 
-<details>
+<details open>
 <summary><b>🪄 술래 공격 · 물체 파괴</b></summary>
 
 <br>
@@ -128,15 +128,23 @@ flowchart LR
 - 러너도 꾹 눌러 물체를 부숴 단서를 찾을 수 있음 (같은 팀이 숨은 물체는 부서지지 않음)
 - 적중 시 카메라 흔들림, 피격 화면 효과, 3D 사운드
 
+![술래의 마법 공격과 상대 클라이언트의 피격 효과](docs/images/attack.jpg)
+
+*로비 연습: 공격자와 피격자의 화면 비교*
+
 </details>
 
-<details>
+<details open>
 <summary><b>👻 유령 · 🔑 단서 · 🚪 탈출</b></summary>
 
 <br>
 
 - **유령**: 탈락한 러너는 로우폴리 천 유령이 되어 부서진 물체를 골라 다시 놓아 술래를 속임 (물체 썸네일 버튼, 10초마다 배치)
   - 유령은 유령끼리만 보이고, 유령 메시는 에디터 스크립트(Geometry Script)로 직접 생성
+![탈락 후 유령으로 전환된 플레이어 화면](docs/images/ghost.jpg)
+
+*유령 상태의 비행 시점과 역할별 조작 안내*
+
 - **단서**: 단서가 든 물체 3개를 부수면 숫자 단서가 나옴. 단서는 그 자리에 남아 누구나(술래도) 주울 수 있음
 - **탈출구**: 모은 숫자로 탈출구의 3자리 비밀번호를 맞히면 그 팀이 승리 (술래가 먼저 풀어도 술래 승리)
 - **비밀번호 입력**: 탈출구를 보고 우클릭(또는 F). 틀리면 제자리에 맞은 숫자 개수를 알려 주고, 팀 전체가 잠시 입력할 수 없음
@@ -226,6 +234,10 @@ flowchart TB
 - **재접속 복원**: 게임 중 끊긴 플레이어가 돌아오면 역할·단서·캐릭터 복원 (팀 전원 이탈 시 60초 유예)
 - **서버 권한 검증**: 빙의·파괴·공격·닉네임·채팅을 서버에서 다시 검사 (도배·사칭 방지)
 - **접속 안내**: 방이 가득 참, 게임 진행 중, 버전 불일치, 연결 끊김을 구분해 팝업 안내, 접속 취소 지원
+
+![연결 끊김 및 60초 재접속 유예](docs/images/reconnect.jpg)
+
+*러너 팀 전원 이탈 시 재접속 유예와 승리 조건 안내*
 
 ---
 

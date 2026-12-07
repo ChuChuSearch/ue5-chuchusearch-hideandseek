@@ -138,8 +138,15 @@ void AMyPlayerController::BeginPlay()
     {
         CloseGameRoomUI();
         ShowTitleUI();
-        // 처음 화면도 로비와 같은 배경음(같은 음량 배율)
-        PlayMusic(WaitRoomMusic);
+        // 처음 화면도 로비와 같은 배경음(같은 음량 배율). 오프닝 영상이 나오는 중이면 영상 소리와 겹치지 않게 끝난 뒤에.
+        if (TitleWidget && TitleWidget->IsIntroPlaying())
+        {
+            TitleWidget->OnIntroFinished.AddUObject(this, &AMyPlayerController::OnTitleIntroFinished);
+        }
+        else
+        {
+            PlayMusic(WaitRoomMusic);
+        }
     }
     else
     {
@@ -1386,6 +1393,12 @@ void AMyPlayerController::ShowTitleUI()
     FocusTitleUI();
     // 화면이 처음 그려진 뒤 한 번 더(맵을 막 연 프레임에는 키보드 포커스가 안 잡힐 때가 있다)
     GetWorldTimerManager().SetTimer(TH_TitleFocus, this, &AMyPlayerController::FocusTitleUI, 0.2f, false);
+}
+
+void AMyPlayerController::OnTitleIntroFinished()
+{
+    PlayMusic(WaitRoomMusic);
+    FocusTitleUI();
 }
 
 void AMyPlayerController::FocusTitleUI()

@@ -282,6 +282,8 @@ private:
     // ===== 처음 화면(ConnectMap): 닉네임 + 접속 주소 =====
     void ShowTitleUI();
     void FocusTitleUI();
+    // 타이틀 오프닝 영상이 끝나면(건너뛰어도) 배경음을 틀고 입력 칸에 포커스
+    void OnTitleIntroFinished();
 
     UPROPERTY(Transient)
     TObjectPtr<UTitleWidget> TitleWidget = nullptr;

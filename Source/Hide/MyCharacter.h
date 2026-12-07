@@ -189,6 +189,12 @@ private:
     void TickFootsteps();
 
     FTimerHandle TH_Footsteps;
+
+    // 숨는 시간 동안 술래의 이동을 이동 컴포넌트 단계에서 멈춘다(MOVE_None).
+    // 입력만 막으면 변조한 클라이언트가 움직일 수 있어서, 서버와 조종하는 클라이언트 양쪽에서 같은 판단으로 고정한다.
+    void UpdateHideTimeFreeze();
+    FTimerHandle TH_HideTimeFreeze;
+    bool bHideTimeFrozen = false;
     float FootstepDistance = 0.f;
     int32 LastFootstepIndex = -1;
 

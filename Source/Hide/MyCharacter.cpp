@@ -430,6 +430,12 @@ void AMyCharacter::BeginPlay()
 {
     Super::BeginPlay();
 
+    // 숨는 시간 술래 이동 고정(서버 판단이 기준, 조종하는 클라이언트도 같이 맞춘다)
+    if (GetWorld())
+    {
+        GetWorldTimerManager().SetTimer(TH_HideTimeFreeze, this, &AMyCharacter::UpdateHideTimeFreeze, 0.1f, true, 0.f);
+    }
+
     // 발소리(소리를 내는 화면에서만)
     if (GetNetMode() != NM_DedicatedServer && GetWorld())
     {
@@ -456,6 +462,35 @@ void AMyCharacter::BeginPlay()
     if (UCharacterMovementComponent* Move = GetCharacterMovement())
     {
         Move->JumpZVelocity *= FMath::Max(0.1f, JumpStrengthMultiplier);
+    }
+}
+
+void AMyCharacter::UpdateHideTimeFreeze()
+{
+    // 다른 사람 화면의 복제 캐릭터는 서버가 보내는 이동을 그대로 따르므로 건드리지 않는다
+    if (!HasAuthority() && !IsLocallyControlled())
+    {
+        return;
+    }
+
+    UCharacterMovementComponent* Move = GetCharacterMovement();
+    if (!Move)
+    {
+        return;
+    }
+
+    const bool bFreeze = IsWaitingForHideTime();
+    if (bFreeze && !bHideTimeFrozen)
+    {
+        bHideTimeFrozen = true;
+        Move->StopMovementImmediately();
+        Move->DisableMovement();
+    }
+    else if (!bFreeze && bHideTimeFrozen)
+    {
+        bHideTimeFrozen = false;
+        // 공중이었다면 다음 이동 갱신에서 알아서 낙하로 바뀐다
+        Move->SetMovementMode(MOVE_Walking);
     }
 }
 

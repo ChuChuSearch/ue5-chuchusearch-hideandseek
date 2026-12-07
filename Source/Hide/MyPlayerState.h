@@ -112,6 +112,9 @@ public:
     UFUNCTION(BlueprintCallable)
     const FString& GetNickname() const { return Nickname; }
 
+    // 다른 참가자가 이미 쓰는 이름이면 뒤에 "#숫자 3자리"를 붙여 겹치지 않게 만든다(서버 전용)
+    FString MakeUniqueNickname_Server(const FString& Requested) const;
+
     UFUNCTION(BlueprintCallable)
     ERolePreference GetPreference() const { return Preference; }
 

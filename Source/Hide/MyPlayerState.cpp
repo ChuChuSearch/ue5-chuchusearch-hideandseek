@@ -46,7 +46,7 @@ void AMyPlayerState::ServerSetNickname_Implementation(const FString& InNickname)
         return;
     }
 
-    Nickname = Sanitized;
+    Nickname = MakeUniqueNickname_Server(Sanitized);
     UE_LOG(LogTemp, Log, TEXT("ServerSetNickname: %s -> '%s'"), *GetPlayerName(), *Nickname);
     ForceNetUpdate();
 
@@ -55,6 +55,66 @@ void AMyPlayerState::ServerSetNickname_Implementation(const FString& InNickname)
     {
         GM->NotifyNicknameSet(this);
     }
+}
+
+FString AMyPlayerState::MakeUniqueNickname_Server(const FString& Requested) const
+{
+    const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+    auto IsTaken = [this, GS](const FString& Candidate)
+    {
+        if (!GS)
+        {
+            return false;
+        }
+        for (const APlayerState* Other : GS->PlayerArray)
+        {
+            const AMyPlayerState* OtherPS = Cast<AMyPlayerState>(Other);
+            if (OtherPS && OtherPS != this && OtherPS->GetNickname().Equals(Candidate, ESearchCase::IgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    if (!IsTaken(Requested))
+    {
+        return Requested;
+    }
+
+    // 이미 쓰는 사람이 있으면 "이름#123" 형태로. 직접 붙인 "#숫자 3자리"는 떼고 다시 붙인다.
+    FString Base = Requested;
+    if (Base.Len() > 4 && Base[Base.Len() - 4] == TEXT('#')
+        && FChar::IsDigit(Base[Base.Len() - 3]) && FChar::IsDigit(Base[Base.Len() - 2]) && FChar::IsDigit(Base[Base.Len() - 1]))
+    {
+        Base = Base.LeftChop(4);
+    }
+    // 전체가 16자를 넘지 않게
+    Base = Base.Left(12).TrimEnd();
+
+    // 같은 사람이 같은 이름을 다시 보내면(맵 이동 뒤 재전송 등) 이미 받은 번호를 그대로 쓴다
+    if (Nickname.StartsWith(Base + TEXT("#")) && Nickname.Len() == Base.Len() + 4 && !IsTaken(Nickname))
+    {
+        return Nickname;
+    }
+
+    for (int32 Try = 0; Try < 50; ++Try)
+    {
+        const FString Candidate = FString::Printf(TEXT("%s#%03d"), *Base, FMath::RandRange(100, 999));
+        if (!IsTaken(Candidate))
+        {
+            return Candidate;
+        }
+    }
+    for (int32 Number = 100; Number <= 999; ++Number)
+    {
+        const FString Candidate = FString::Printf(TEXT("%s#%03d"), *Base, Number);
+        if (!IsTaken(Candidate))
+        {
+            return Candidate;
+        }
+    }
+    return Requested;
 }
 
 void AMyPlayerState::ServerSetReady_Implementation(bool bNewReady)

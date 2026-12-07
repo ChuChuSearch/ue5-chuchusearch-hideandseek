@@ -240,6 +240,11 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<USettingsComboHandler>> ComboHandlers;
 
+    // 드롭다운 항목 위젯. 콤보박스는 Slate 위젯만 들고 있어서, 여기서 잡아 두지 않으면
+    // GC가 UBorder를 지운 뒤 Slate가 지워진 브러시를 그리다가 크래시가 난다.
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UWidget>> ComboItemWidgets;
+
     // 체크박스 줄: 수직 동기화
     UPROPERTY(Transient)
     TObjectPtr<UCheckBox> VSyncCheck;

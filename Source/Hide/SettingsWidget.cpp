@@ -895,6 +895,9 @@ UWidget* USettingsWidget::GenerateComboItem(FString Item)
     Text->SetColorAndOpacity(FSlateColor(LabelColor));
     Text->SetJustification(ETextJustify::Center);
     Cell->SetContent(Text);
+
+    // 콤보박스가 UObject를 잡아 주지 않으므로 직접 잡아 둔다(설정 창을 닫으면 위젯째 사라진다)
+    ComboItemWidgets.Add(Cell);
     return Cell;
 }
 

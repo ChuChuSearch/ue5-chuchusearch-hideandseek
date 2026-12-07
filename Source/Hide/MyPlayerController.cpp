@@ -2617,6 +2617,19 @@ void AMyPlayerController::UpdateGhostUI()
     AGhostCharacter* Ghost = GetGhostCharacter();
     if (!Ghost) return;
 
+    // 오른쪽 아래 하트 옆 얼굴을 천 유령 얼굴로 바꾼다(블루프린트가 역할 얼굴로 되돌려도 매번 다시 맞춘다)
+    if (UImage* Face = Cast<UImage>(GhostUIWidgetInstance->GetWidgetFromName(TEXT("CharacterImage"))))
+    {
+        if (!GhostProfileTexture)
+        {
+            GhostProfileTexture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Game/Textures/IngameUI/Ghost_Profile.Ghost_Profile"));
+        }
+        if (GhostProfileTexture && Face->GetBrush().GetResourceObject() != GhostProfileTexture)
+        {
+            Face->SetBrushFromTexture(GhostProfileTexture, false);
+        }
+    }
+
     TArray<TSubclassOf<AActor>> PropClasses;
     PropClasses.SetNum(3);
 

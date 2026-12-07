@@ -367,6 +367,10 @@ private:
 
     UPROPERTY()
     UUserWidget* GhostUIWidgetInstance = nullptr;
+
+    // 유령일 때 하트 옆에 보이는 천 유령 얼굴(Textures/IngameUI/Ghost_Profile)
+    UPROPERTY(Transient)
+    TObjectPtr<class UTexture2D> GhostProfileTexture;
     void ShowGhostUI();
 
     TWeakObjectPtr<AMyGameState> LastGameResultSource;

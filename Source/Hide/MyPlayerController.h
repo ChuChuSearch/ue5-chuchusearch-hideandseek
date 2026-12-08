@@ -353,6 +353,10 @@ private:
     void UpdateGameTimeWidgets();
     void ShowPasswordInputUI();
     void ClosePasswordInputUI();
+
+    // 지금 떠 있는 화면에 맞는 입력 모드 / 커서로 되돌린다.
+    // 우선순위: 설정 창(스스로 관리) > 결과 화면 > 로비 > 비밀번호 창 > 관전 > 유령 > 일반 플레이
+    void RestoreInputModeForState();
     void RefreshGameRoomCluesFromPlayerState();
 
     float TeamStatusRefreshElapsed = 0.f;

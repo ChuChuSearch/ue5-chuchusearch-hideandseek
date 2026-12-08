@@ -684,6 +684,12 @@ void AMyPlayerController::ToggleSettingsMenu()
     // 설정 창이 열리면 Tab을 뗀 입력이 안 들어오므로 점수판을 먼저 닫는다
     HideScoreboard();
 
+    // 설정 창은 모든 키를 받아 F1이 안 들어가므로 규칙서도 닫아 둔다
+    if (RulebookWidget && RulebookWidget->IsInViewport())
+    {
+        RulebookWidget->RemoveFromParent();
+    }
+
     SettingsWidget = CreateWidget<USettingsWidget>(this, USettingsWidget::StaticClass());
     if (!SettingsWidget)
     {
@@ -781,11 +787,8 @@ void AMyPlayerController::CloseSettingsMenu()
         SetInputMode(Mode);
     }
 
-    // 대기실 로비 맵에서는 채팅 / 게임 설정 창 상태에 맞춰 다시
-    if (IsInWaitRoomMap())
-    {
-        RefreshLobbyInputMode();
-    }
+    // 열려 있는 사이 상태가 바뀌었을 수 있으므로(탈락해서 유령이 됨, 경기 끝 등) 지금 화면에 맞춰 다시 정한다
+    RestoreInputModeForState();
 }
 
 void AMyPlayerController::PlayerTick(float DeltaTime)
@@ -2404,8 +2407,84 @@ void AMyPlayerController::ClosePasswordInputUI()
 
     ActivePasswordDoor = nullptr;
 
-    FInputModeGameOnly Mode;
-    SetInputMode(Mode);
+    // 무조건 게임 입력으로 바꾸면 유령 화면 / 결과 화면의 커서가 사라지므로 지금 상태에 맞춘다
+    RestoreInputModeForState();
+}
+
+void AMyPlayerController::RestoreInputModeForState()
+{
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    // 설정 창은 닫힐 때 다시 부른다
+    if (SettingsWidget)
+    {
+        return;
+    }
+
+    // 결과 화면: "바로 대기실로" 버튼을 누를 수 있게 UI 전용 + 커서
+    if (ResultScoreWidget && ResultScoreWidget->IsInViewport())
+    {
+        FInputModeUIOnly Mode;
+        if (ReturnCountdownWidget && ReturnCountdownWidget->IsInViewport())
+        {
+            Mode.SetWidgetToFocus(ReturnCountdownWidget->TakeWidget());
+        }
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(Mode);
+        bShowMouseCursor = true;
+        return;
+    }
+
+    if (IsInWaitRoomMap())
+    {
+        RefreshLobbyInputMode();
+        return;
+    }
+
+    const auto GameAndUIWithCursor = [this](UUserWidget* FocusWidget)
+    {
+        FInputModeGameAndUI Mode;
+        if (FocusWidget)
+        {
+            Mode.SetWidgetToFocus(FocusWidget->TakeWidget());
+        }
+        Mode.SetHideCursorDuringCapture(false);
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(Mode);
+        bShowMouseCursor = true;
+        bEnableClickEvents = true;
+        bEnableMouseOverEvents = true;
+    };
+
+    if (PasswordInputWidgetInstance)
+    {
+        GameAndUIWithCursor(PasswordInputWidgetInstance);
+        return;
+    }
+
+    if (bSpectating)
+    {
+        SetInputMode(FInputModeGameOnly());
+        bShowMouseCursor = false;
+        return;
+    }
+
+    if (GetGhostCharacter() && GhostUIWidgetInstance)
+    {
+        GameAndUIWithCursor(nullptr);
+        return;
+    }
+
+    // 처음 화면 / 접속 화면처럼 조종할 캐릭터가 없으면 건드리지 않는다(설정 창 닫기에서 이미 되돌림)
+    if (!GetPawn())
+    {
+        return;
+    }
+
+    SetInputMode(FInputModeGameOnly());
     bShowMouseCursor = false;
 }
 
@@ -2882,6 +2961,15 @@ void AMyPlayerController::ClientFinalizeGhostTransition_Implementation()
 
     SetViewTarget(CurrentPawn);
 
+    // 러너일 때 열어 둔 비밀번호 창 / 누르고 있던 공격은 정리(남아 있으면 뒤늦게 닫히며 커서를 숨긴다)
+    CancelAttackInput();
+    if (PasswordInputWidgetInstance)
+    {
+        PasswordInputWidgetInstance->RemoveFromParent();
+        PasswordInputWidgetInstance = nullptr;
+        ActivePasswordDoor = nullptr;
+    }
+
     HideGameRoomUI();
     ShowGhostUI();
 }
@@ -2949,6 +3037,21 @@ void AMyPlayerController::ShowGameResultLocal(EFinalRole WinningRole)
 
     // 관전 중이었으면 끝내고 결과 화면으로
     StopSpectate();
+
+    // 열려 있던 창 / 누르고 있던 공격을 정리한다(결과 화면 뒤에 남아 있다가 닫히면 입력 모드가 깨진다)
+    CloseSettingsMenu();
+    if (PasswordInputWidgetInstance)
+    {
+        PasswordInputWidgetInstance->RemoveFromParent();
+        PasswordInputWidgetInstance = nullptr;
+        ActivePasswordDoor = nullptr;
+    }
+    if (RulebookWidget && RulebookWidget->IsInViewport())
+    {
+        RulebookWidget->RemoveFromParent();
+    }
+    CancelAttackInput();
+    FlushPressedKeys();
 
     const AMyPlayerState* MPS = GetPlayerState<AMyPlayerState>();
     const bool bWon = MPS && MPS->GetFinalRole() == WinningRole;
@@ -3137,8 +3240,8 @@ void AMyPlayerController::ToggleRulebook()
     }
     if (RulebookWidget)
     {
-        // 다른 게임 화면 위, 설정 창보다는 아래
-        RulebookWidget->AddToViewport(1150);
+        // 다른 게임 화면(비밀번호 창 870 등) 위, 설정 창·결과 화면(1000)보다는 아래
+        RulebookWidget->AddToViewport(990);
     }
 }
 

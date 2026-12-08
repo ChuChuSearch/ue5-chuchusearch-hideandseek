@@ -380,8 +380,26 @@ void AMyCharacter::ReleasePossessedPropInternal(bool bIgnoreForcedPossessLock)
     FVector CharacterReleaseLocation;
     if (!FindCharacterReleaseLocation(Old, CharacterReleaseLocation))
     {
-        UE_LOG(LogTemp, Warning, TEXT("Release cancelled: no clear character location around %s"), *GetNameSafe(Old));
-        return;
+        // 스스로 나올 때는 빈자리가 없으면 취소하지만, 강제 해제(강제 교체·탈락·연결 끊김 정리 등)는
+        // 취소되면 물체 안에 그대로 남아 규칙을 피하게 되므로 물체 위로 꺼내서라도 끝낸다.
+        if (!bIgnoreForcedPossessLock)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("Release cancelled: no clear character location around %s"), *GetNameSafe(Old));
+            return;
+        }
+
+        FVector Origin = Old->GetActorLocation();
+        float PropTop = 50.f;
+        if (const UStaticMeshComponent* PropMesh = Old->GetStaticMesh())
+        {
+            Origin = PropMesh->Bounds.Origin;
+            PropTop = PropMesh->Bounds.BoxExtent.Z;
+        }
+        const float HalfHeight = OriginalCapsuleHalfHeight > 0.f
+            ? OriginalCapsuleHalfHeight * GetActorScale3D().GetAbs().Z
+            : (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f);
+        CharacterReleaseLocation = Origin + FVector(0.f, 0.f, PropTop + HalfHeight + 5.f);
+        UE_LOG(LogTemp, Warning, TEXT("Forced release: no clear spot around %s, placing character on top"), *GetNameSafe(Old));
     }
 
     const FVector PropLocation = Old->GetActorLocation();
@@ -856,12 +874,19 @@ void AMyCharacter::TryPossess_Server(APropBase* Prop, bool bRequireLineOfSight)
     if (bIsSeeker || bEliminated) return;
     if (!IsValid(Prop)) return;
     if (Prop->IsPossessionBanned()) return;
+    if (IsActionBlockedByGamePhase()) return;   // 경기가 끝난 뒤 빙의 금지
 
     const float Dist = FVector::Dist(GetActorLocation(), Prop->GetActorLocation());
     if (Dist > MaxPossessDistance) return;
 
     // 벽 너머 프롭 빙의 차단
     if (bRequireLineOfSight && !HasLineOfSightToProp(Prop)) return;
+
+    // 물체를 부수는 중이었으면 그 파괴는 취소한다(부수던 물체에 빙의하면 자기 물체를 부수고 자기가 맞는다)
+    if (bIsDestroying)
+    {
+        ServerCancelDestroyPropSkill_Implementation();
+    }
 
     // 이미 빙의 중이면 먼저 해제(갈아타기: 해제 소리 없이 빙의 소리만)
     if (PossessedProp)
@@ -1116,7 +1141,8 @@ void AMyCharacter::FinishDestroyPropSkill()
         || bEliminated
         || IsActionBlockedByGamePhase()
         || !HasLineOfSightToProp(Target)
-        || IsTeammatePossessedProp(Target)) // 파괴 진행 중에 팀원이 빙의한 경우
+        || IsTeammatePossessedProp(Target) // 파괴 진행 중에 팀원이 빙의한 경우
+        || Target == PossessedProp)         // 파괴 진행 중에 자기가 그 물체에 빙의한 경우(자기 피격 방지)
     {
         OnRep_DestroySkillState();
         ForceNetUpdate();
@@ -1446,6 +1472,22 @@ void AMyCharacter::ApplySeekerHit_Server(AMyCharacter* Attacker)
     if (!HasAuthority()) return;
     if (bEliminated) return;
     if (bIsSeeker) return;
+
+    // 경기가 끝난 뒤 늦게 도착한 투사체·파괴로는 맞지 않는다(결과 화면 위에서 유령이 되는 문제)
+    if (const AMyGameState* EndGS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr)
+    {
+        if (EndGS->GetGamePhase() == EGamePhase::Ended)
+        {
+            return;
+        }
+    }
+    if (const AMyGameMode* EndGM = GetWorld() ? GetWorld()->GetAuthGameMode<AMyGameMode>() : nullptr)
+    {
+        if (EndGM->IsGameEnded())
+        {
+            return;
+        }
+    }
 
     // 로비 연습: 맞아도 하트가 줄거나 탈락하지 않고, 맞은 효과만 보여 준다
     if (GetWorld() && GetWorld()->GetAuthGameMode<AWaitRoomGameMode>())

@@ -233,6 +233,8 @@ bool AMyGameMode::TryRestoreReconnectingPlayer(APlayerController* PC)
     {
         if (MC->IsEliminated() && !MC->IsSeeker())
         {
+            // 끊긴 사이에는 PlayerState가 없어 탈락 표시가 안 붙었으므로 여기서 붙인다(점수판·결과 칭호)
+            PS->MarkEliminated_Server();
             HandleRunnerEliminated(MC);
             return true;
         }
@@ -650,12 +652,20 @@ void AMyGameMode::HandleSeamlessTravelPlayer(AController*& C)
 
 void AMyGameMode::HandleRunnerEliminated(AMyCharacter* EliminatedRunner)
 {
-    if (!HasAuthority() || !IsValid(EliminatedRunner)) return;
+    if (!HasAuthority() || !IsValid(EliminatedRunner) || bGameEnded) return;
 
     AController* PC = EliminatedRunner->GetController();
     if (!PC)
     {
         // 접속이 끊긴 러너가 탈락한 경우: 캐릭터는 남겨두고(재접속 시 유령으로 전환) 승패만 확인
+        // 보관 중인 기록에도 탈락을 남겨 둔다(캐릭터를 못 찾고 복귀해도 러너로 되살리지 않게)
+        for (TPair<FString, FDisconnectedPlayerRecord>& Pair : DisconnectedPlayers)
+        {
+            if (Pair.Value.Pawn.Get() == EliminatedRunner)
+            {
+                Pair.Value.Data.bRoundEliminated = true;
+            }
+        }
         if (EliminatedRunner->IsPossessing())
         {
             EliminatedRunner->ForceReleasePossessedProp_Server();
@@ -1102,6 +1112,18 @@ void AMyGameMode::BroadcastEliminationNotice(const AMyCharacter* EliminatedRunne
     if (const AMyPlayerState* PS = EliminatedRunner->GetPlayerState<AMyPlayerState>())
     {
         Name = PS->GetNickname().IsEmpty() ? PS->GetPlayerName() : PS->GetNickname();
+    }
+    else
+    {
+        // 접속이 끊겨 PlayerState가 떨어진 캐릭터는 보관 기록의 닉네임으로
+        for (const TPair<FString, FDisconnectedPlayerRecord>& Pair : DisconnectedPlayers)
+        {
+            if (Pair.Value.Pawn.Get() == EliminatedRunner)
+            {
+                Name = Pair.Value.Data.Nickname;
+                break;
+            }
+        }
     }
 
     UE_LOG(LogTemp, Log, TEXT("EliminationNotice: name='%s' (PS=%s)"), *Name, *GetNameSafe(EliminatedRunner->GetPlayerState()));

@@ -37,6 +37,7 @@ public:
 
     // 접속이 끊겨도 캐릭터를 월드에 남겨 재접속 시 이어서 조종하게 할지
     bool ShouldKeepPawnOnDisconnect() const { return bAllowReconnect && !bGameEnded; }
+    bool IsGameEnded() const { return bGameEnded; }
     virtual void Logout(AController* Exiting) override;
 
     void SpawnPlayerAsRole(APlayerController* PC, bool bSeeker);

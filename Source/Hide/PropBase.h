@@ -93,6 +93,9 @@ private:
 
     TWeakObjectPtr<APlayerState> PlacedByGhost;
 
+    // 놓은 유령의 온라인 ID(재접속하면 PlayerState가 새로 생기므로 이것으로 다시 찾는다)
+    FUniqueNetIdRepl PlacedByGhostId;
+
     FTimerHandle TH_Drop;
     float DropVelocity = 0.f;
     float DroppedDistance = 0.f;

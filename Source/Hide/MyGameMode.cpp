@@ -1376,7 +1376,8 @@ void AMyGameMode::TickCloseHideScore()
     TArray<AMyCharacter*> Seekers;
     for (TActorIterator<AMyCharacter> It(GetWorld()); It; ++It)
     {
-        if (IsValid(*It) && It->IsSeeker() && !It->IsEliminated())
+        // 접속이 끊겨 조종하는 사람이 없는 술래 몸은 뺀다(움직이지 않는 몸 옆에서 점수가 쌓이지 않게)
+        if (IsValid(*It) && It->IsSeeker() && !It->IsEliminated() && It->GetController())
         {
             Seekers.Add(*It);
         }

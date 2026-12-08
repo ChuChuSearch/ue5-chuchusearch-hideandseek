@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "MyPlayerState.h"
+#include "GameFramework/GameStateBase.h"
 
 namespace
 {
@@ -305,6 +306,7 @@ void APropBase::StopDrop_Server()
 void APropBase::SetPlacedByGhost_Server(APlayerState* InPlacer)
 {
     PlacedByGhost = InPlacer;
+    PlacedByGhostId = InPlacer ? InPlacer->GetUniqueId() : FUniqueNetIdRepl();
 }
 
 void APropBase::AwardDecoyHit_Server()
@@ -314,7 +316,26 @@ void APropBase::AwardDecoyHit_Server()
         return;
     }
 
-    if (AMyPlayerState* Placer = Cast<AMyPlayerState>(PlacedByGhost.Get()))
+    AMyPlayerState* Placer = Cast<AMyPlayerState>(PlacedByGhost.Get());
+
+    // 놓은 유령이 끊겼다 다시 들어왔으면 예전 PlayerState는 없어졌다 → 온라인 ID로 지금 PlayerState를 찾는다
+    if (!Placer && PlacedByGhostId.IsValid())
+    {
+        if (const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr)
+        {
+            for (APlayerState* PS : GS->PlayerArray)
+            {
+                if (PS && PS->GetUniqueId() == PlacedByGhostId)
+                {
+                    Placer = Cast<AMyPlayerState>(PS);
+                    PlacedByGhost = PS;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (Placer)
     {
         Placer->AddScore_Server(EScoreReason::DecoyHit);
     }

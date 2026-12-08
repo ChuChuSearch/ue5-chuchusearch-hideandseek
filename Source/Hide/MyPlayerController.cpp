@@ -1078,6 +1078,13 @@ void AMyPlayerController::ToggleClueCheat()
 void AMyPlayerController::ServerRequestClueCheat_Implementation()
 {
 #if !UE_BUILD_SHIPPING
+    // 에디터(PIE) 테스트나 리슨 서버 방장 본인만. 서버를 Development로 패키징해도 원격 클라이언트는 비밀번호를 받을 수 없다.
+    const bool bPIE = GetWorld() && GetWorld()->WorldType == EWorldType::PIE;
+    if (!bPIE && !IsLocalController())
+    {
+        return;
+    }
+
     AMyGameState* GS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr;
     if (!GS)
     {

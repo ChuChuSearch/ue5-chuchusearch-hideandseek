@@ -70,8 +70,49 @@ void AMyGameMode::BeginPlay()
 
     if (HasAuthority() && bAutoStartGameTimeline)
     {
-        StartGameTimeline();
+        // 대기실에서 넘어온 사람들이 맵을 다 불러온 뒤에 숨는 시간을 시작한다(느린 PC가 숨는 시간을 손해 보지 않게).
+        // 너무 오래 걸리는 사람이 있으면 MaxWaitForLoadingSeconds 뒤에는 그냥 시작한다.
+        if (IsPlayInEditorWorld() || AreAllPlayersLoaded())
+        {
+            StartGameTimeline();
+        }
+        else
+        {
+            WaitForLoadingStartTime = GetWorld()->GetTimeSeconds();
+            GetWorldTimerManager().SetTimer(TH_WaitForLoading, this, &AMyGameMode::TryStartTimelineAfterLoading, 0.25f, true);
+        }
     }
+}
+
+bool AMyGameMode::AreAllPlayersLoaded() const
+{
+    if (!GetWorld())
+    {
+        return true;
+    }
+
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+    {
+        APlayerController* PC = It->Get();
+        if (PC && PC->PlayerState && !PC->IsLocalController() && !PC->HasClientLoadedCurrentWorld())
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void AMyGameMode::TryStartTimelineAfterLoading()
+{
+    const bool bTimedOut = GetWorld() && GetWorld()->GetTimeSeconds() - WaitForLoadingStartTime >= MaxWaitForLoadingSeconds;
+    if (!AreAllPlayersLoaded() && !bTimedOut)
+    {
+        return;
+    }
+
+    GetWorldTimerManager().ClearTimer(TH_WaitForLoading);
+    UE_LOG(LogTemp, Log, TEXT("Starting game timeline after loading (%s)."), bTimedOut ? TEXT("timed out") : TEXT("all loaded"));
+    StartGameTimeline();
 }
 
 
@@ -103,6 +144,33 @@ void AMyGameMode::PreLogin(const FString& Options, const FString& Address, const
         return;
     }
 
+    // 게임이 튕기거나 인터넷이 끊기면 서버는 연결 시간 초과(약 60초)까지 아직 접속 중인 줄 안다.
+    // 같은 사람(같은 온라인 ID)이 다시 들어오면 남아 있는 옛 연결을 바로 끊어 재접속 기록을 만들고 받아 준다.
+    // (클라이언트가 맵을 불러오는 동안 옛 연결이 정리되고, PostLogin에서 원래 캐릭터로 복귀한다)
+    if (bAllowReconnect && !bGameEnded && UniqueId.IsValid() && GetWorld())
+    {
+        for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+        {
+            APlayerController* OldPC = It->Get();
+            const APlayerState* OldPS = OldPC ? OldPC->PlayerState.Get() : nullptr;
+            UNetConnection* OldConn = OldPC ? OldPC->GetNetConnection() : nullptr;
+            if (!OldPC || OldPC->IsLocalController() || !OldPS || !OldConn || !(OldPS->GetUniqueId() == UniqueId))
+            {
+                continue;
+            }
+
+            const AMyPlayerState* OldMPS = Cast<AMyPlayerState>(OldPS);
+            if (!OldMPS || OldMPS->GetFinalRole() == EFinalRole::None)
+            {
+                break;
+            }
+
+            UE_LOG(LogTemp, Log, TEXT("Same player is logging in again from %s: closing stale connection and accepting."), *Address);
+            OldConn->Close();
+            return;
+        }
+    }
+
     ErrorMessage = TEXT("Match in progress");
     UE_LOG(LogTemp, Log, TEXT("Rejected join-in-progress login from %s."), *Address);
 }
@@ -112,7 +180,28 @@ void AMyGameMode::PostLogin(APlayerController* NewPlayer)
     // Super 안에서 HandleStartingNewPlayer가 호출되는데, 재접속자는 거기서 새 캐릭터를 만들지 않는다.
     Super::PostLogin(NewPlayer);
 
-    TryRestoreReconnectingPlayer(NewPlayer);
+    if (TryRestoreReconnectingPlayer(NewPlayer))
+    {
+        return;
+    }
+
+    // PreLogin에서 끊은 옛 연결이 아직 정리 중이면 재접속 기록이 조금 늦게 생긴다 → 잠깐 동안 다시 시도한다
+    const AMyPlayerState* NewPS = NewPlayer ? NewPlayer->GetPlayerState<AMyPlayerState>() : nullptr;
+    if (bAllowReconnect && !bGameEnded && NewPlayer && !NewPlayer->GetPawn() && NewPS && NewPS->GetFinalRole() == EFinalRole::None
+        && !IsPlayInEditorWorld())
+    {
+        TWeakObjectPtr<APlayerController> WeakPC(NewPlayer);
+        TSharedRef<int32> TriesLeft = MakeShared<int32>(10);
+        TSharedRef<FTimerHandle> Handle = MakeShared<FTimerHandle>();
+        GetWorldTimerManager().SetTimer(*Handle, FTimerDelegate::CreateWeakLambda(this, [this, WeakPC, TriesLeft, Handle]()
+        {
+            APlayerController* PC = WeakPC.Get();
+            if (!PC || PC->GetPawn() || bGameEnded || --(*TriesLeft) < 0 || TryRestoreReconnectingPlayer(PC))
+            {
+                GetWorldTimerManager().ClearTimer(*Handle);
+            }
+        }), 0.5f, true);
+    }
 }
 
 FString AMyGameMode::MakeReconnectKey(const FUniqueNetIdRepl& UniqueId, const FString& Address)
@@ -249,6 +338,13 @@ bool AMyGameMode::TryRestoreReconnectingPlayer(APlayerController* PC)
         else if (const AMyCharacter* MC = Cast<AMyCharacter>(PC->GetPawn()))
         {
             MPC->ClientRestoreAfterReconnect(MC->GetSeekerHitCount());
+
+            // 강제 교체 시간에 돌아왔는데 아직 1단계 물체 안이면 옮기라는 경고를 다시 띄운다
+            const AMyGameState* SwapGS = GetGameState<AMyGameState>();
+            if (SwapGS && SwapGS->GetGamePhase() == EGamePhase::ForcedSwap && IsPhase1PossessedProp(MC->GetPossessedProp()))
+            {
+                MPC->ClientSetForcedSwapWarning(true, SwapGS->GetPhaseRemainingSeconds());
+            }
         }
     }
 
@@ -1157,6 +1253,34 @@ void AMyGameMode::ResolveForcedSwapProps()
         }
     }
 
+    // 1단계 물체에 그대로 있는 러너를 다른 물체로 바꾼다(교체할 물체가 없으면 강제로 꺼낸다)
+    const auto SwapIfStillInPhase1Prop = [this](AMyCharacter* Character)
+    {
+        if (!IsValid(Character) || Character->IsSeeker() || Character->IsEliminated())
+        {
+            return;
+        }
+
+        APropBase* CurrentProp = Character->GetPossessedProp();
+        if (!CurrentProp || !IsPhase1PossessedProp(CurrentProp))
+        {
+            return;
+        }
+
+        if (ForcedSwapPropClasses.Num() <= 0)
+        {
+            Character->ForceReleasePossessedProp_Server();
+            return;
+        }
+
+        const int32 PickIndex = FMath::RandRange(0, ForcedSwapPropClasses.Num() - 1);
+        if (!Character->ForceReplacePossessedProp_Server(ForcedSwapPropClasses[PickIndex]))
+        {
+            // 새 물체를 못 만들었으면 금지된 물체에 남지 않게 꺼내기라도 한다
+            Character->ForceReleasePossessedProp_Server();
+        }
+    };
+
     for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
     {
         APlayerController* PC = It->Get();
@@ -1182,20 +1306,16 @@ void AMyGameMode::ResolveForcedSwapProps()
             MPC->ClientSetForcedSwapWarning(false, 0.0);
         }
 
-        APropBase* CurrentProp = Character->GetPossessedProp();
-        if (!CurrentProp || !IsPhase1PossessedProp(CurrentProp))
-        {
-            continue;
-        }
+        SwapIfStillInPhase1Prop(Character);
+    }
 
-        if (ForcedSwapPropClasses.Num() <= 0)
+    // 접속이 끊겨 재접속을 기다리는 러너의 캐릭터도 똑같이 교체한다(일부러 끊어 규칙을 피하지 못하게)
+    for (const TPair<FString, FDisconnectedPlayerRecord>& Pair : DisconnectedPlayers)
+    {
+        if (Pair.Value.Data.FinalRole == EFinalRole::Runner)
         {
-            Character->RequestReleaseProp();
-            continue;
+            SwapIfStillInPhase1Prop(Cast<AMyCharacter>(Pair.Value.Pawn.Get()));
         }
-
-        const int32 PickIndex = FMath::RandRange(0, ForcedSwapPropClasses.Num() - 1);
-        Character->ForceReplacePossessedProp_Server(ForcedSwapPropClasses[PickIndex]);
     }
 
     Phase1PossessedProps.Empty();

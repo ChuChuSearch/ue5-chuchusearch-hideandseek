@@ -5,6 +5,8 @@
 #include "TimerManager.h"
 #include "MyCharacter.generated.h"
 
+enum class EGamePhase : uint8;
+
 class APropBase;
 class ASeekerProjectile;
 class USoundBase;
@@ -103,6 +105,10 @@ public:
     bool bFreezeSeekerDuringHideTime = true;
 
     // 지금 숨는 시간이라 술래가 기다려야 하는지(게임 맵 술래만, 로비 연습에는 숨는 시간이 없다)
+    // 숨는 시간이거나, 게임 맵에서 아직 시작 전(모두 불러오는 중)인지
+    bool IsHideTimeOrBeforeStart(EGamePhase Phase) const;
+    bool bInLobbyMap = false;
+
     bool IsWaitingForHideTime() const;
 
     virtual void AddMovementInput(FVector WorldDirection, float ScaleValue = 1.0f, bool bForce = false) override;

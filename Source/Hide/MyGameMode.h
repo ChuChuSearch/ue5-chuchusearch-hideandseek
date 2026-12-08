@@ -38,6 +38,8 @@ public:
     // 접속이 끊겨도 캐릭터를 월드에 남겨 재접속 시 이어서 조종하게 할지
     bool ShouldKeepPawnOnDisconnect() const { return bAllowReconnect && !bGameEnded; }
     bool IsGameEnded() const { return bGameEnded; }
+    // 승패가 정해졌는지(결과 화면 대기 중 포함)
+    bool IsResultDecided() const { return bGameEnded || bResultPending; }
     virtual void Logout(AController* Exiting) override;
 
     void SpawnPlayerAsRole(APlayerController* PC, bool bSeeker);
@@ -151,6 +153,15 @@ protected:
         TEXT("/Game/Game/Levels/WaitRoomMap?game=/Game/Game/Blueprints/Framework/GameMode/BP_WaitRoomGameMode.BP_WaitRoomGameMode_C");
 
     virtual void PostSeamlessTravel() override;
+
+    // 모두 맵을 불러올 때까지 숨는 시간 시작을 미룬다
+    bool AreAllPlayersLoaded() const;
+    void TryStartTimelineAfterLoading();
+    FTimerHandle TH_WaitForLoading;
+    float WaitForLoadingStartTime = 0.f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Game Phase", meta = (ClampMin = "0.0"))
+    float MaxWaitForLoadingSeconds = 20.f;
     virtual void HandleSeamlessTravelPlayer(AController*& C) override;
 
     void StartGameTimeline();

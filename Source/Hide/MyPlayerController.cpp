@@ -2639,6 +2639,16 @@ bool AMyPlayerController::CanSubmitPasswordCode_Server(const AMyGameState* GS) c
         return false;
     }
 
+    // 승패가 이미 정해져 결과 화면을 기다리는 동안(마지막 러너 탈락 직후 등)에는 받지 않는다.
+    // 받으면 점수만 오르고 승리는 처리되지 않는다.
+    if (const AMyGameMode* GM = GetWorld()->GetAuthGameMode<AMyGameMode>())
+    {
+        if (GM->IsResultDecided())
+        {
+            return false;
+        }
+    }
+
     // 유령(AGhostCharacter)이나 탈락자는 제출 불가.
     const AMyCharacter* MC = GetMyCharacter();
     if (!MC || MC->IsEliminated())

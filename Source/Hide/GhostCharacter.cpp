@@ -415,6 +415,13 @@ void AGhostCharacter::UpdatePlacementPreview()
         return;
     }
 
+    // 다른 유령이 놓아 목록이 다시 섞이면 고른 칸의 물체가 바뀐다 → 선택을 풀어 다시 고르게 한다
+    if (GS->GetRespawnList()[SelectedRespawnIndex].PropClass != SelectedPropClass)
+    {
+        ClearPlacementSelection();
+        return;
+    }
+
     if (!PlacementPreviewActor || !SelectedPropClass || !SelectedPreviewMesh)
     {
         return;
@@ -506,8 +513,15 @@ void AGhostCharacter::TryConfirmPlacement()
         return;
     }
 
-    ServerRequestPlaceRespawnProp(SelectedRespawnIndex, PlaceLocation, PlaceRotation);
-    StartLocalCooldownPrediction();
+    ServerRequestPlaceRespawnProp(SelectedRespawnIndex, SelectedPropClass, PlaceLocation, PlaceRotation);
+
+    // 원격 클라이언트만 쿨타임을 미리 돌린다(방장은 위 호출이 서버에서 바로 처리돼 값이 이미 맞다).
+    // 서버가 거부하면 ClientPlacementRejected에서 되돌린다.
+    if (!HasAuthority())
+    {
+        PredictedPlacementPrevTime = LastPlacementServerWorldTime;
+        StartLocalCooldownPrediction();
+    }
 
     // 배치 시도 후 즉시 프리뷰 제거 + 선택 해제
     ClearPlacementSelection();
@@ -515,39 +529,55 @@ void AGhostCharacter::TryConfirmPlacement()
     ApplyPlacementModeInput(false);
 }
 
-void AGhostCharacter::ServerRequestPlaceRespawnProp_Implementation(int32 RespawnIndex, FVector_NetQuantize Location, FRotator Rotation)
+void AGhostCharacter::ServerRequestPlaceRespawnProp_Implementation(int32 RespawnIndex, TSubclassOf<AActor> ExpectedPropClass, FVector_NetQuantize Location, FRotator Rotation)
 {
     if (!HasAuthority()) return;
+
+    if (!PlaceRespawnProp_Server(RespawnIndex, ExpectedPropClass, Location, Rotation))
+    {
+        // 놓지 못했으면 클라이언트가 미리 돌린 쿨타임을 되돌린다
+        ClientPlacementRejected();
+    }
+}
+
+bool AGhostCharacter::PlaceRespawnProp_Server(int32 RespawnIndex, TSubclassOf<AActor> ExpectedPropClass, const FVector& Location, const FRotator& Rotation)
+{
 
     if (PlacementCooldownSeconds > 0.f)
     {
         const float Now = GetWorld()->GetTimeSeconds();
         if (Now - LastPlacementServerWorldTime < PlacementCooldownSeconds)
         {
-            return;
+            return false;
         }
     }
 
     if (MaxPlacedObjects > 0 && PlacedCount >= MaxPlacedObjects)
     {
-        return;
+        return false;
     }
 
     AMyGameState* GS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr;
     if (!GS || !GS->IsValidRespawnIndex(RespawnIndex))
     {
-        return;
+        return false;
+    }
+
+    // 그 사이 다른 유령이 놓아 목록이 다시 섞였으면, 고른 물체와 다른 물체가 놓이지 않게 거부한다
+    if (GS->GetRespawnList()[RespawnIndex].PropClass != ExpectedPropClass)
+    {
+        return false;
     }
 
     if (GS->GetGamePhase() == EGamePhase::Ended)
     {
-        return;
+        return false;
     }
 
     // 클라이언트 값 검증: 비정상 좌표 거부, 회전은 Yaw만 허용
     if (Location.ContainsNaN() || Rotation.ContainsNaN())
     {
-        return;
+        return false;
     }
 
     const FRotator SafeRotation(0.f, FRotator::ClampAxis(Rotation.Yaw), 0.f);
@@ -556,7 +586,7 @@ void AGhostCharacter::ServerRequestPlaceRespawnProp_Implementation(int32 Respawn
     if (MaxPlacementDistance > 0.f
         && FVector::DistSquared(GetActorLocation(), Location) > FMath::Square(MaxPlacementDistance))
     {
-        return;
+        return false;
     }
 
     // 벽/오브젝트 겹침 + 근처 플레이어 검사를 서버에서도 동일하게 수행
@@ -578,12 +608,12 @@ void AGhostCharacter::ServerRequestPlaceRespawnProp_Implementation(int32 Respawn
         {
             if (!IsPlacementSpotClear(CandidateMesh, Candidate.Transform.GetScale3D(), Location, SafeRotation))
             {
-                return;
+                return false;
             }
         }
         else if (IsNearAnyLivePlayer(Location, PlayerBlockRadius))
         {
-            return;
+            return false;
         }
     }
 
@@ -606,18 +636,18 @@ void AGhostCharacter::ServerRequestPlaceRespawnProp_Implementation(int32 Respawn
 
     if (!bGroundHit || GroundHit.ImpactNormal.Z < 0.75f)
     {
-        return;
+        return false;
     }
 
     FRespawnPropInfo Info;
     if (!GS->ConsumeRespawnEntry(RespawnIndex, Info))
     {
-        return;
+        return false;
     }
 
     if (!Info.PropClass)
     {
-        return;
+        return false;
     }
 
     FActorSpawnParameters Params;
@@ -637,7 +667,7 @@ void AGhostCharacter::ServerRequestPlaceRespawnProp_Implementation(int32 Respawn
     if (!Spawned)
     {
         GS->RestoreRespawnEntry(Info);
-        return;
+        return false;
     }
 
     if (APropBase* SpawnedProp = Cast<APropBase>(Spawned))
@@ -674,6 +704,18 @@ void AGhostCharacter::ServerRequestPlaceRespawnProp_Implementation(int32 Respawn
         {
             PC->ClientPlaySound(PlaceSound, PlaceSoundVolume);
         }
+    }
+
+    return true;
+}
+
+
+void AGhostCharacter::ClientPlacementRejected_Implementation()
+{
+    // 리슨 서버 방장은 미리 돌리지 않으므로 되돌릴 것도 없다
+    if (!HasAuthority())
+    {
+        LastPlacementServerWorldTime = PredictedPlacementPrevTime;
     }
 }
 

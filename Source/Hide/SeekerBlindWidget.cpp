@@ -111,11 +111,13 @@ void USeekerBlindWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTi
     }
 
     const AMyGameState* GS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr;
-    const int32 Seconds = GS ? FMath::Max(0, FMath::CeilToInt(GS->GetPhaseRemainingSeconds())) : 0;
+    // 아직 시작 전(다른 사람 불러오는 중)이면 숫자 대신 비워 둔다
+    const int32 Seconds = (GS && GS->GetGamePhase() == EGamePhase::HideTime)
+        ? FMath::Max(0, FMath::CeilToInt(GS->GetPhaseRemainingSeconds())) : -2;
     if (Seconds == LastShownSeconds)
     {
         return;
     }
     LastShownSeconds = Seconds;
-    CountText->SetText(FText::FromString(FString::Printf(TEXT("%d"), Seconds)));
+    CountText->SetText(Seconds < 0 ? FText::GetEmpty() : FText::FromString(FString::Printf(TEXT("%d"), Seconds)));
 }

@@ -28,7 +28,8 @@ public class Hide : ModuleRules
         {
             "Slate",
             "SlateCore",
-            "MediaAssets" // 타이틀 화면 오프닝 영상(TitleWidget)
+            "MediaAssets", // 타이틀 화면 오프닝 영상(TitleWidget)
+            "NetCore"      // 같은 사람이 다시 들어오면 남은 옛 연결 끊기(MyGameMode::PreLogin)
         });
 
         // 에디터에서만: 물체 사진(아이콘) 만드는 커맨드렛(PropIconCommandlet)이 썸네일 렌더링/에셋 저장을 쓴다

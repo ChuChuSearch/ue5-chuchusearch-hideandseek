@@ -64,8 +64,18 @@ protected:
     bool IsNearAnyLivePlayer(const FVector& Location, float Radius) const;
     void UpdatePlacementRotation(float DeltaSeconds);
 
+    // 고른 물체 종류도 같이 보내서, 그 사이 목록이 섞였으면 서버가 거부한다
     UFUNCTION(Server, Reliable)
-    void ServerRequestPlaceRespawnProp(int32 RespawnIndex, FVector_NetQuantize Location, FRotator Rotation);
+    void ServerRequestPlaceRespawnProp(int32 RespawnIndex, TSubclassOf<AActor> ExpectedPropClass, FVector_NetQuantize Location, FRotator Rotation);
+
+    bool PlaceRespawnProp_Server(int32 RespawnIndex, TSubclassOf<AActor> ExpectedPropClass, const FVector& Location, const FRotator& Rotation);
+
+    // 서버가 배치를 거부했을 때 미리 돌린 쿨타임을 되돌린다
+    UFUNCTION(Client, Reliable)
+    void ClientPlacementRejected();
+
+    // 쿨타임을 미리 돌리기 직전 값(거부되면 이 값으로 되돌림)
+    float PredictedPlacementPrevTime = -1000.f;
 
     UFUNCTION(Server, Reliable)
     void ServerRequestRefreshRespawnList();

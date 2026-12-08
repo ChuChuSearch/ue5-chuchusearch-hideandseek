@@ -448,6 +448,8 @@ void AMyCharacter::BeginPlay()
 {
     Super::BeginPlay();
 
+    bInLobbyMap = UGameplayStatics::GetCurrentLevelName(this, true) == TEXT("WaitRoomMap");
+
     // 숨는 시간 술래 이동 고정(서버 판단이 기준, 조종하는 클라이언트도 같이 맞춘다)
     if (GetWorld())
     {
@@ -630,7 +632,13 @@ bool AMyCharacter::IsActionBlockedByGamePhase() const
         return true;
     }
 
-    return bIsSeeker && bBlockSeekerActionsDuringHideTime && Phase == EGamePhase::HideTime;
+    return bIsSeeker && bBlockSeekerActionsDuringHideTime && IsHideTimeOrBeforeStart(Phase);
+}
+
+bool AMyCharacter::IsHideTimeOrBeforeStart(EGamePhase Phase) const
+{
+    // 게임 맵에서는 모두 불러오기를 기다리는 동안(단계 None)도 숨는 시간처럼 술래를 묶어 둔다(대기실 연습은 제외)
+    return Phase == EGamePhase::HideTime || (Phase == EGamePhase::None && !bInLobbyMap);
 }
 
 bool AMyCharacter::IsWaitingForHideTime() const
@@ -641,7 +649,7 @@ bool AMyCharacter::IsWaitingForHideTime() const
     }
 
     const AMyGameState* GS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr;
-    return GS && GS->GetGamePhase() == EGamePhase::HideTime;
+    return GS && IsHideTimeOrBeforeStart(GS->GetGamePhase());
 }
 
 void AMyCharacter::AddMovementInput(FVector WorldDirection, float ScaleValue, bool bForce)
@@ -1157,8 +1165,9 @@ void AMyCharacter::FinishDestroyPropSkill()
     {
         PossessingCharacter->HandlePossessedPropDestroyed_Server(Target);
     }
-    else
+    else if (bIsSeeker)
     {
+        // 유령의 "속임수" 점수는 술래가 속았을 때만(러너가 단서를 찾다 부순 것은 제외)
         Target->AwardDecoyHit_Server();
     }
 

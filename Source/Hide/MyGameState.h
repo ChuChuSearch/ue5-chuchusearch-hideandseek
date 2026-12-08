@@ -159,6 +159,21 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Team Status")
     void GetActiveTeamCounts(int32& OutSeekerCount, int32& OutRunnerCount) const;
 
+    // 서버가 센 살아 있는 술래 / 러너 수(접속이 끊겨 재접속을 기다리는 사람, 멀어서 안 보이는 캐릭터 포함)
+    void SetServerTeamCounts_Server(int32 Seekers, int32 Runners);
+
+private:
+    UPROPERTY(Replicated)
+    int32 ServerSeekerCount = 0;
+
+    UPROPERTY(Replicated)
+    int32 ServerRunnerCount = 0;
+
+    UPROPERTY(Replicated)
+    bool bHasServerTeamCounts = false;
+
+public:
+
     // 서버 전용(ClueNumbers는 클라이언트에 복제되지 않음).
     void BuildPositionedClueNumbers(const TArray<int32>& CollectedClueNumbers, TArray<int32>& OutPositionedClues) const;
     int32 GetPasswordCodeLength() const { return PasswordCodeLength; }

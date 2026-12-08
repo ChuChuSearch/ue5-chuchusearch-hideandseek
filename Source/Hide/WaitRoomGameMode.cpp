@@ -12,6 +12,7 @@
 #include "MyCharacter.h"
 #include "GhostCharacter.h"
 #include "MyGameState.h"
+#include "PropBase.h"
 #include "PropIconSet.h"
 
 AWaitRoomGameMode::AWaitRoomGameMode()
@@ -138,6 +139,20 @@ void AWaitRoomGameMode::DestroyLobbyPawns()
 void AWaitRoomGameMode::BeginPlay()
 {
     Super::BeginPlay();
+
+    // 경기를 마치고 돌아온 경우: 원래 방장이 다시 들어오면 방장을 돌려준다. 30초 안에 안 오면 지금 방장으로 굳힌다.
+    if (const ULobbySettingsSubsystem* Sub = GetSettingsSubsystem())
+    {
+        PendingReturningHostId = Sub->RememberedHostId;
+    }
+    if (!PendingReturningHostId.IsEmpty())
+    {
+        GetWorldTimerManager().SetTimer(TH_ReturningHostWait, FTimerDelegate::CreateWeakLambda(this, [this]()
+        {
+            PendingReturningHostId.Reset();
+            SaveCurrentHostId();
+        }), 30.f, false);
+    }
 
     // 유령 구멍 체험용 물체 후보를 미리 채우고, 놓아서 줄어들면 다시 채운다
     TopUpLobbyGhostPool();
@@ -278,20 +293,35 @@ void AWaitRoomGameMode::ApplyPracticeRole(APawn* Pawn)
     }
 }
 
-void AWaitRoomGameMode::ScheduleLobbyPropRespawn(TSubclassOf<AActor> PropClass, const FTransform& Transform)
+void AWaitRoomGameMode::ScheduleLobbyPropRespawn(APropBase* DestroyedProp)
 {
-    if (!PropClass || !GetWorld())
+    if (!IsValid(DestroyedProp) || !GetWorld())
     {
         return;
     }
 
+    // 유령 체험으로 놓은 물체는 원래 로비 물체가 아니므로 다시 만들지 않는다(목록에서만 뺀다)
+    const int32 Removed = LobbyGhostPlacedProps.RemoveAll([DestroyedProp](const TWeakObjectPtr<AActor>& P) { return P.Get() == DestroyedProp; });
+    if (Removed > 0)
+    {
+        return;
+    }
+
+    // 크기는 액터 또는 메시에 들어 있을 수 있으니 둘 다 기억해 둔다
+    FVector MeshScale = FVector::ZeroVector;
+    if (const UStaticMeshComponent* MeshComp = DestroyedProp->GetStaticMesh())
+    {
+        MeshScale = MeshComp->GetRelativeScale3D();
+    }
+
     FTimerHandle Handle;
     GetWorldTimerManager().SetTimer(Handle,
-        FTimerDelegate::CreateUObject(this, &AWaitRoomGameMode::TryRespawnLobbyProp, PropClass, Transform),
+        FTimerDelegate::CreateUObject(this, &AWaitRoomGameMode::TryRespawnLobbyProp,
+            TSubclassOf<AActor>(DestroyedProp->GetClass()), DestroyedProp->GetActorTransform(), MeshScale),
         LobbyPropRespawnSeconds, false);
 }
 
-void AWaitRoomGameMode::TryRespawnLobbyProp(TSubclassOf<AActor> PropClass, FTransform Transform)
+void AWaitRoomGameMode::TryRespawnLobbyProp(TSubclassOf<AActor> PropClass, FTransform Transform, FVector MeshScale)
 {
     UWorld* World = GetWorld();
     if (!World || !PropClass)
@@ -307,7 +337,7 @@ void AWaitRoomGameMode::TryRespawnLobbyProp(TSubclassOf<AActor> PropClass, FTran
         {
             FTimerHandle Handle;
             GetWorldTimerManager().SetTimer(Handle,
-                FTimerDelegate::CreateUObject(this, &AWaitRoomGameMode::TryRespawnLobbyProp, PropClass, Transform),
+                FTimerDelegate::CreateUObject(this, &AWaitRoomGameMode::TryRespawnLobbyProp, PropClass, Transform, MeshScale),
                 2.f, false);
             return;
         }
@@ -315,7 +345,17 @@ void AWaitRoomGameMode::TryRespawnLobbyProp(TSubclassOf<AActor> PropClass, FTran
 
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    World->SpawnActor<AActor>(PropClass, FTransform(Transform.GetRotation(), Transform.GetLocation()), Params);
+    AActor* Spawned = World->SpawnActor<AActor>(PropClass, Transform, Params);   // 크기 포함 그대로
+    if (APropBase* SpawnedProp = Cast<APropBase>(Spawned))
+    {
+        if (UStaticMeshComponent* MeshComp = SpawnedProp->GetStaticMesh())
+        {
+            if (!MeshScale.IsNearlyZero())
+            {
+                MeshComp->SetRelativeScale3D(MeshScale);
+            }
+        }
+    }
 }
 
 void AWaitRoomGameMode::ToggleLobbyGhost(APlayerController* PC, const AActor* Hole)
@@ -663,6 +703,21 @@ void AWaitRoomGameMode::EnsureHost(const AMyPlayerState* ExcludedPlayerState)
 
     if (AllPS.Num() == 0) return;
 
+    // 원래 방장이 돌아왔으면 그 사람에게 방장을 준다(먼저 들어온 사람이 임시로 맡고 있었어도)
+    if (!PendingReturningHostId.IsEmpty())
+    {
+        for (AMyPlayerState* MPS : AllPS)
+        {
+            if (MPS->GetUniqueId().IsValid() && MPS->GetUniqueId().ToString() == PendingReturningHostId)
+            {
+                CurrentHost = MPS;
+                PendingReturningHostId.Reset();
+                GetWorldTimerManager().ClearTimer(TH_ReturningHostWait);
+                break;
+            }
+        }
+    }
+
     AllPS.Sort([](const AMyPlayerState& A, const AMyPlayerState& B)
     {
         const int32 AOrder = A.GetLobbyJoinOrder() > 0 ? A.GetLobbyJoinOrder() : MAX_int32;
@@ -672,17 +727,39 @@ void AWaitRoomGameMode::EnsureHost(const AMyPlayerState* ExcludedPlayerState)
 
     if (!CurrentHost)
     {
-        AllPS[0]->SetHost_Server(true);
-        for (int32 i = 1; i < AllPS.Num(); ++i)
-        {
-            AllPS[i]->SetHost_Server(false);
-        }
-        return;
+        CurrentHost = AllPS[0];
     }
 
     for (AMyPlayerState* MPS : AllPS)
     {
         MPS->SetHost_Server(MPS == CurrentHost);
+    }
+
+    SaveCurrentHostId();
+}
+
+void AWaitRoomGameMode::SaveCurrentHostId()
+{
+    // 원래 방장을 기다리는 동안에는 임시 방장으로 덮어쓰지 않는다
+    if (!PendingReturningHostId.IsEmpty() || !GameState)
+    {
+        return;
+    }
+
+    ULobbySettingsSubsystem* Sub = GetSettingsSubsystem();
+    if (!Sub)
+    {
+        return;
+    }
+
+    for (APlayerState* PS : GameState->PlayerArray)
+    {
+        const AMyPlayerState* MPS = Cast<AMyPlayerState>(PS);
+        if (MPS && MPS->IsHost() && MPS->GetUniqueId().IsValid())
+        {
+            Sub->RememberedHostId = MPS->GetUniqueId().ToString();
+            return;
+        }
     }
 }
 

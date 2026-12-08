@@ -825,7 +825,13 @@ void AMyPlayerController::PlayerTick(float DeltaTime)
     }
 
     UpdatePhaseSounds();
-    UpdateRuleTips();
+    // 안내 카드 조건은 0.2초마다만 확인한다(매 틱 문자열을 만들지 않게)
+    RuleTipCheckElapsed += DeltaTime;
+    if (RuleTipCheckElapsed >= 0.2f)
+    {
+        RuleTipCheckElapsed = 0.f;
+        UpdateRuleTips();
+    }
     UpdateControlsGuide();
     UpdateClueCheat();
 
@@ -1348,8 +1354,10 @@ void AMyPlayerController::BroadcastPasswordCooldownUpdated(double CooldownRemain
 
         PasswordInputWidgetInstance->ProcessEvent(Fn, &Params);
     }
-    else
+    else if (!bWarnedMissingPasswordCooldownFn)
     {
+        // 매 틱 불리므로 한 번만 알린다
+        bWarnedMissingPasswordCooldownFn = true;
         UE_LOG(LogTemp, Warning, TEXT("Password widget has no OnPasswordCooldownUpdated event/function."));
         if (GEngine)
         {
@@ -1459,12 +1467,19 @@ void AMyPlayerController::FocusTitleUI()
 
 bool AMyPlayerController::IsInWaitRoomMap() const
 {
-    return UGameplayStatics::GetCurrentLevelName(this, true) == TEXT("WaitRoomMap");
+    // 한 틱에 여러 번 불리므로 맵(월드)이 바뀔 때만 이름을 다시 확인한다
+    if (CachedMapCheckWorld.Get() != GetWorld())
+    {
+        CachedMapCheckWorld = GetWorld();
+        bCachedInWaitRoomMap = UGameplayStatics::GetCurrentLevelName(this, true) == TEXT("WaitRoomMap");
+    }
+    return bCachedInWaitRoomMap;
 }
 
 void AMyPlayerController::OpenLobbyChat()
 {
-    if (!IsLocalController() || !LobbyPanelWidget || bLobbyMenuOpen || SettingsWidget)
+    // 비밀번호 창(탈출구 연습)이 열려 있으면 Enter는 그 창의 입력이므로 채팅을 열지 않는다
+    if (!IsLocalController() || !LobbyPanelWidget || bLobbyMenuOpen || SettingsWidget || PasswordInputWidgetInstance)
     {
         return;
     }
@@ -1511,6 +1526,16 @@ void AMyPlayerController::RefreshLobbyInputMode()
         FInputModeGameAndUI Mode;
         Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
         Mode.SetHideCursorDuringCapture(false);
+        SetInputMode(Mode);
+        bShowMouseCursor = true;
+    }
+    else if (PasswordInputWidgetInstance)
+    {
+        // 탈출구 연습 비밀번호 창: 숫자 버튼을 마우스로 누른다
+        FInputModeGameAndUI Mode;
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        Mode.SetHideCursorDuringCapture(false);
+        Mode.SetWidgetToFocus(PasswordInputWidgetInstance->TakeWidget());
         SetInputMode(Mode);
         bShowMouseCursor = true;
     }
@@ -1932,7 +1957,8 @@ void AMyPlayerController::HandleAttackHoldTriggered()
 
 void AMyPlayerController::OnAttackReleased(const FInputActionValue& Value)
 {
-    if (SettingsWidget)
+    // 누를 때 막았던 경우(설정 창 / 대기실 채팅·게시판)는 뗄 때도 막는다(빈 곳 클릭으로 발사되지 않게)
+    if (SettingsWidget || bLobbyMenuOpen || LobbySettingsWidget)
     {
         CancelAttackInput();
         return;
@@ -2751,8 +2777,10 @@ void AMyPlayerController::ApplyGhostUIOverrides()
     // 블루프린트 UpdateTeamStatus가 역할(러너/술래) 얼굴로 되돌리므로, 그 호출 뒤에도 여기서 다시 맞춘다.
     if (UImage* Face = Cast<UImage>(GhostUIWidgetInstance->GetWidgetFromName(TEXT("CharacterImage"))))
     {
-        if (!GhostProfileTexture)
+        if (!GhostProfileTexture && !bTriedLoadGhostProfile)
         {
+            // 없을 때 매 틱 다시 찾지 않게 한 번만 시도한다
+            bTriedLoadGhostProfile = true;
             GhostProfileTexture = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Game/Textures/IngameUI/Ghost_Profile.Ghost_Profile"));
         }
         if (GhostProfileTexture && Face->GetBrush().GetResourceObject() != GhostProfileTexture)
@@ -2764,6 +2792,24 @@ void AMyPlayerController::ApplyGhostUIOverrides()
     // 로비 유령 체험: 위쪽 남은 시간 바 / 단계 / 팀 인원(점수) 표시는 경기 전용이라 숨긴다.
     if (IsInWaitRoomMap())
     {
+        // 숨길 묶음은 위젯이 만들어진 뒤 한 번만 찾아 두고, 이후에는 다시 보이게 됐을 때만 숨긴다
+        if (LobbyHiddenGhostWidgetsOwner.Get() == GhostUIWidgetInstance)
+        {
+            for (const TWeakObjectPtr<UWidget>& Hidden : LobbyHiddenGhostWidgets)
+            {
+                if (UWidget* W = Hidden.Get())
+                {
+                    if (W->GetVisibility() != ESlateVisibility::Collapsed)
+                    {
+                        W->SetVisibility(ESlateVisibility::Collapsed);
+                    }
+                }
+            }
+            return;
+        }
+        LobbyHiddenGhostWidgetsOwner = GhostUIWidgetInstance;
+        LobbyHiddenGhostWidgets.Reset();
+
         UWidget* Root = GhostUIWidgetInstance->GetRootWidget();
 
         // 숨기면 안 되는 것(하트·얼굴, 물체 버튼, 쿨타임)
@@ -2810,9 +2856,13 @@ void AMyPlayerController::ApplyGhostUIOverrides()
                 W = Parent;
             }
 
-            if (W != Root && W->GetVisibility() != ESlateVisibility::Collapsed)
+            if (W != Root)
             {
-                W->SetVisibility(ESlateVisibility::Collapsed);
+                LobbyHiddenGhostWidgets.AddUnique(W);
+                if (W->GetVisibility() != ESlateVisibility::Collapsed)
+                {
+                    W->SetVisibility(ESlateVisibility::Collapsed);
+                }
             }
         }
     }

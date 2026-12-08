@@ -272,6 +272,9 @@ void AMyGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 {
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AMyGameState, RespawnCandidateCount);
+    DOREPLIFETIME(AMyGameState, ServerSeekerCount);
+    DOREPLIFETIME(AMyGameState, ServerRunnerCount);
+    DOREPLIFETIME(AMyGameState, bHasServerTeamCounts);
     DOREPLIFETIME(AMyGameState, VisibleRespawnList);
     DOREPLIFETIME(AMyGameState, RunnerCodeFailureCount);
     DOREPLIFETIME(AMyGameState, RunnerCodeCooldownEndServerTime);
@@ -570,6 +573,14 @@ void AMyGameState::GetActiveTeamCounts(int32& OutSeekerCount, int32& OutRunnerCo
     OutSeekerCount = 0;
     OutRunnerCount = 0;
 
+    // 게임 맵에서는 서버가 센 값을 쓴다(클라이언트는 끊긴 사람·멀리 있는 캐릭터를 못 세서 서버 판정과 달라진다)
+    if (bHasServerTeamCounts)
+    {
+        OutSeekerCount = ServerSeekerCount;
+        OutRunnerCount = ServerRunnerCount;
+        return;
+    }
+
     for (APlayerState* PS : PlayerArray)
     {
         const AMyPlayerState* MPS = Cast<AMyPlayerState>(PS);
@@ -593,6 +604,24 @@ void AMyGameState::GetActiveTeamCounts(int32& OutSeekerCount, int32& OutRunnerCo
             ++OutRunnerCount;
         }
     }
+}
+
+void AMyGameState::SetServerTeamCounts_Server(int32 Seekers, int32 Runners)
+{
+    if (!HasAuthority())
+    {
+        return;
+    }
+
+    if (bHasServerTeamCounts && ServerSeekerCount == Seekers && ServerRunnerCount == Runners)
+    {
+        return;
+    }
+
+    ServerSeekerCount = Seekers;
+    ServerRunnerCount = Runners;
+    bHasServerTeamCounts = true;
+    ForceNetUpdate();
 }
 
 double AMyGameState::GetRunnerClueBasedCooldown() const

@@ -1,4 +1,5 @@
 #include "SeekerProjectile.h"
+#include "WaitRoomGameMode.h"
 
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -261,7 +262,12 @@ void ASeekerProjectile::DestroyHitProp(APropBase* Prop)
         Prop->AwardDecoyHit_Server();
     }
 
-    if (AMyGameState* GS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr)
+    // 로비 연습: 부서진 물체는 기록·단서 없이 잠시 뒤 같은 자리에 다시 생긴다(파괴 스킬과 같게)
+    if (AWaitRoomGameMode* LobbyGM = GetWorld() ? GetWorld()->GetAuthGameMode<AWaitRoomGameMode>() : nullptr)
+    {
+        LobbyGM->ScheduleLobbyPropRespawn(Prop);
+    }
+    else if (AMyGameState* GS = GetWorld() ? GetWorld()->GetGameState<AMyGameState>() : nullptr)
     {
         GS->RegisterDestroyedProp(Prop);
         GS->TrySpawnClueFromDestroyedProp(Prop);

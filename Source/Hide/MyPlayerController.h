@@ -426,6 +426,15 @@ private:
     // 역할·단계·상태를 보고 지금 알려 줄 규칙 안내를 고른다
     void UpdateRuleTips();
     TWeakObjectPtr<class AMyGameState> LastTipGameState;
+    float RuleTipCheckElapsed = 0.f;
+
+    // 매 틱 반복하던 일 줄이기
+    mutable TWeakObjectPtr<UWorld> CachedMapCheckWorld;
+    mutable bool bCachedInWaitRoomMap = false;
+    bool bWarnedMissingPasswordCooldownFn = false;
+    bool bTriedLoadGhostProfile = false;
+    TWeakObjectPtr<UUserWidget> LobbyHiddenGhostWidgetsOwner;
+    TArray<TWeakObjectPtr<class UWidget>> LobbyHiddenGhostWidgets;
 
     // 탈출구 안내를 만들어 화면에 둔다(bPractice: 로비 연습용 문구)
     void EnsureEscapeGuide(bool bPractice);

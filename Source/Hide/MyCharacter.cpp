@@ -138,8 +138,8 @@ void AMyCharacter::RequestRotateLocked(float Dir)
 {
     if (FMath::IsNearlyZero(Dir)) return;
 
-    // 로컬 즉시 반영 (본인 화면용)
-    if (IsLocallyControlled() && PossessedProp && bLocked)
+    // 로컬 즉시 반영 (본인 화면용). 리슨 서버 방장은 아래 서버 처리가 바로 돌기 때문에 미리 돌리면 두 배로 돈다.
+    if (IsLocallyControlled() && !HasAuthority() && PossessedProp && bLocked)
     {
         const float Dt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.f;
         const float YawDelta = Dir * LockedRotateDegPerSec * Dt;
@@ -577,9 +577,12 @@ void AMyCharacter::ServerToggleLocked_Implementation()
 {
     if (!PossessedProp)
     {
-        bLocked = false;
-        OnRep_Locked();
-        ForceNetUpdate();
+        // 물체 밖에서 누르면 할 일이 없다. 이동 모드를 걷기로 되돌리면 숨는 시간 술래 고정이 풀리므로 건드리지 않는다.
+        if (bLocked)
+        {
+            bLocked = false;
+            ForceNetUpdate();
+        }
         return;
     }
 
@@ -1191,7 +1194,7 @@ void AMyCharacter::FinishDestroyPropSkill()
     // 로비 연습: 부서진 물체는 잠시 뒤 같은 자리에 다시 생긴다
     if (AWaitRoomGameMode* LobbyGM = GetWorld() ? GetWorld()->GetAuthGameMode<AWaitRoomGameMode>() : nullptr)
     {
-        LobbyGM->ScheduleLobbyPropRespawn(Target->GetClass(), Target->GetActorTransform());
+        LobbyGM->ScheduleLobbyPropRespawn(Target);
     }
 
     Target->Destroy();

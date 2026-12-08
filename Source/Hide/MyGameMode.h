@@ -176,6 +176,11 @@ protected:
     void ClearPhase1PropBans();
     bool HasAnyActiveRunner() const;
     int32 CountActiveRunners() const;
+    int32 CountActiveSeekers() const;
+
+    // 화면 위쪽 인원 수를 서버 기준으로 맞춰 내려보낸다
+    void UpdateServerTeamCounts();
+    FTimerHandle TH_TeamCounts;
     void EvaluateTeamsAfterLogout(const AMyPlayerState* ExitingPlayerState, bool bAllowGrace = true);
 
     FTimerHandle TH_GamePhase;

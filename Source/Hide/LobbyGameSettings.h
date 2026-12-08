@@ -104,6 +104,10 @@ public:
     // 블루프린트에 설정된 처음 값(“기본값으로” 버튼용)
     const FLobbyGameSettings& GetDefaults() const { return DefaultSettings; }
 
+    // 대기실 방장의 온라인 ID. 경기 뒤 대기실로 돌아오면 모두 새로 접속하므로(데디케이트 서버)
+    // 먼저 들어온 사람이 아니라 원래 방장에게 방장을 돌려주는 데 쓴다.
+    FString RememberedHostId;
+
 private:
     FLobbyGameSettings Settings;
     FLobbyGameSettings DefaultSettings;

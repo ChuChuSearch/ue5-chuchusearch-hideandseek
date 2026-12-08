@@ -68,6 +68,11 @@ void AMyGameMode::BeginPlay()
 
     Super::BeginPlay();
 
+    if (HasAuthority())
+    {
+        GetWorldTimerManager().SetTimer(TH_TeamCounts, this, &AMyGameMode::UpdateServerTeamCounts, 0.5f, true, 0.5f);
+    }
+
     if (HasAuthority() && bAutoStartGameTimeline)
     {
         // 대기실에서 넘어온 사람들이 맵을 다 불러온 뒤에 숨는 시간을 시작한다(느린 PC가 숨는 시간을 손해 보지 않게).
@@ -1147,6 +1152,44 @@ void AMyGameMode::ClearPhase1PropBans()
     }
 
     BannedPhase1Props.Empty();
+}
+
+int32 AMyGameMode::CountActiveSeekers() const
+{
+    int32 Count = 0;
+    if (!GetWorld())
+    {
+        return 0;
+    }
+
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+    {
+        const APlayerController* PC = It->Get();
+        const AMyPlayerState* PS = PC ? PC->GetPlayerState<AMyPlayerState>() : nullptr;
+        if (PS && PS->GetFinalRole() == EFinalRole::Seeker && Cast<AMyCharacter>(PC->GetPawn()))
+        {
+            ++Count;
+        }
+    }
+
+    // 끊겨서 재접속을 기다리는 술래도 센다
+    for (const TPair<FString, FDisconnectedPlayerRecord>& Pair : DisconnectedPlayers)
+    {
+        if (Pair.Value.Data.FinalRole == EFinalRole::Seeker && Pair.Value.Pawn.IsValid())
+        {
+            ++Count;
+        }
+    }
+
+    return Count;
+}
+
+void AMyGameMode::UpdateServerTeamCounts()
+{
+    if (AMyGameState* GS = GetGameState<AMyGameState>())
+    {
+        GS->SetServerTeamCounts_Server(CountActiveSeekers(), CountActiveRunners());
+    }
 }
 
 int32 AMyGameMode::CountActiveRunners() const

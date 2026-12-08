@@ -60,7 +60,8 @@ public:
     void ApplyPracticeRole(APawn* Pawn);
 
     // 부서진 물체를 잠시 뒤 같은 자리에 다시 놓는다
-    void ScheduleLobbyPropRespawn(TSubclassOf<AActor> PropClass, const FTransform& Transform);
+    // 로비 연습에서 부서진 물체를 잠시 뒤 같은 자리·같은 크기로 다시 만든다(유령이 놓은 물체는 다시 만들지 않는다)
+    void ScheduleLobbyPropRespawn(class APropBase* DestroyedProp);
 
     // 유령 구멍: 사람이면 유령으로, 유령이면 다시 사람으로
     void ToggleLobbyGhost(APlayerController* PC, const AActor* Hole);
@@ -122,6 +123,11 @@ protected:
 private:
     void RegisterLobbyJoinOrder(AMyPlayerState* PlayerState);
     void EnsureHost(const AMyPlayerState* ExcludedPlayerState = nullptr);
+
+    // 경기 뒤 대기실로 돌아올 때 원래 방장이 다시 들어오기를 기다리는 중이면 그 사람의 온라인 ID
+    FString PendingReturningHostId;
+    FTimerHandle TH_ReturningHostWait;
+    void SaveCurrentHostId();
     // 술래 Count명을 고른다(술래 지망 → 상관없음 → 나머지 순)
     bool PickSeekers(int32 Count, TArray<AMyPlayerState*>& OutSeekers) const;
 
@@ -134,7 +140,7 @@ private:
     void DestroyLobbyPawns();
 
     // 물체를 다시 놓는다. 그 자리에 사람이 있으면 조금 뒤 다시 시도.
-    void TryRespawnLobbyProp(TSubclassOf<AActor> PropClass, FTransform Transform);
+    void TryRespawnLobbyProp(TSubclassOf<AActor> PropClass, FTransform Transform, FVector MeshScale);
 
     // 로비가 비어 있는 시간을 재다가 게임 설정을 처음 값으로 되돌리고 유령이 놓은 물체를 치운다
     void CheckEmptyLobby();

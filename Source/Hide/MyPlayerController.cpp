@@ -49,6 +49,7 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
+#include "Components/TextBlock.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Engine/Texture2D.h"
@@ -67,6 +68,39 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+
+namespace
+{
+    // 게임 화면 위쪽(남은 시간 / 단계 / 팀 인원) 글자를 메이플스토리체로 맞춘다. 크기·외곽선은 블루프린트 설정 그대로.
+    void ApplyMaplestoryTopFont(UUserWidget* Widget)
+    {
+        if (!Widget)
+        {
+            return;
+        }
+
+        UObject* BoldFont = LoadObject<UObject>(nullptr, TEXT("/Game/Game/Fonts/Maplestory_Bold_Font.Maplestory_Bold_Font"));
+        if (!BoldFont)
+        {
+            return;
+        }
+
+        for (const TCHAR* Name : { TEXT("TimerText"), TEXT("PhaseText"), TEXT("RedTeam_Text"), TEXT("BlueTeam_Text"),
+                                   TEXT("SeekerCount"), TEXT("RunnerCount") })
+        {
+            if (UTextBlock* Text = Cast<UTextBlock>(Widget->GetWidgetFromName(Name)))
+            {
+                FSlateFontInfo Font = Text->GetFont();
+                if (Font.FontObject != BoldFont)
+                {
+                    Font.FontObject = BoldFont;
+                    Font.TypefaceFontName = NAME_None;
+                    Text->SetFont(Font);
+                }
+            }
+        }
+    }
+}
 
 AMyPlayerController::AMyPlayerController()
 {
@@ -1985,6 +2019,7 @@ void AMyPlayerController::ShowGameRoomUI()
     if (!GameRoomWidgetInstance) return;
 
     GameRoomWidgetInstance->AddToViewport();
+    ApplyMaplestoryTopFont(GameRoomWidgetInstance);
 
     // WBP_GameRoom에 있던 예전 조준점 이미지는 숨기고 C++로 그린 조준점을 대신 띄운다
     if (UWidget* OldCrosshair = GameRoomWidgetInstance->GetWidgetFromName(TEXT("Crosshair")))
@@ -2600,6 +2635,7 @@ void AMyPlayerController::ShowGhostUI()
         if (!GhostUIWidgetInstance) return;
 
         GhostUIWidgetInstance->AddToViewport();
+        ApplyMaplestoryTopFont(GhostUIWidgetInstance);
     }
 
     FInputModeGameAndUI Mode;

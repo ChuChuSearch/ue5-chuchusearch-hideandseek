@@ -216,6 +216,16 @@ bool AMyGameMode::TryRestoreReconnectingPlayer(APlayerController* PC)
     {
         UE_LOG(LogTemp, Warning, TEXT("Reconnect: saved pawn missing, spawning new one for %s."), *PS->GetNickname());
         SpawnPlayerAsRole(PC, bSeeker);
+
+        // 이미 탈락했던 러너는 살아 있는 러너로 되살리지 않고 바로 유령으로 돌린다
+        if (!bSeeker && Record.Data.bRoundEliminated)
+        {
+            if (AMyCharacter* NewMC = Cast<AMyCharacter>(PC->GetPawn()))
+            {
+                HandleRunnerEliminated(NewMC);
+                return true;
+            }
+        }
     }
 
     // 끊긴 사이에 탈락한 러너는 다시 들어오면 유령으로 전환
@@ -402,6 +412,14 @@ void AMyGameMode::Logout(AController* Exiting)
             FDisconnectedPlayerRecord Record;
             ExitingPlayerState->ExportReconnectData(Record.Data);
             Record.Pawn = ExitingPC->GetPawn();
+            // 엔진 순서상 여기 오기 전에 PawnLeavingGame에서 조종이 이미 풀려 있다 → 그때 기억해 둔 캐릭터(러너 / 술래 / 유령)
+            if (!Record.Pawn.IsValid())
+            {
+                if (const AMyPlayerController* ExitingMPC = Cast<AMyPlayerController>(ExitingPC))
+                {
+                    Record.Pawn = ExitingMPC->GetPawnKeptOnDisconnect();
+                }
+            }
             DisconnectedPlayers.Add(Key, Record);
 
             UE_LOG(LogTemp, Log, TEXT("Player disconnected mid-match, waiting for reconnect: %s"), *ExitingPlayerState->GetNickname());

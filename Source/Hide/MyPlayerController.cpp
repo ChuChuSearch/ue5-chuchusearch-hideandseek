@@ -2265,6 +2265,9 @@ void AMyPlayerController::UpdateGameRoomTeamStatus()
 
     UpdateWidget(GameRoomWidgetInstance);
     UpdateWidget(GhostUIWidgetInstance);
+
+    // 블루프린트가 방금 되돌린 유령 얼굴 / 로비 표시를 바로 다시 맞춘다(안 하면 얼굴이 깜빡인다)
+    ApplyGhostUIOverrides();
 }
 
 void AMyPlayerController::UpdateGameTimeWidgets()
@@ -2297,6 +2300,9 @@ void AMyPlayerController::UpdateGameTimeWidgets()
 
     UpdateWidget(GameRoomWidgetInstance);
     UpdateWidget(GhostUIWidgetInstance);
+
+    // 블루프린트가 방금 되돌린 유령 얼굴 / 로비 표시를 바로 다시 맞춘다(안 하면 얼굴이 깜빡인다)
+    ApplyGhostUIOverrides();
 }
 
 void AMyPlayerController::ShowPasswordInputUI()
@@ -2609,15 +2615,15 @@ void AMyPlayerController::ShowGhostUI()
     UpdateGameTimeWidgets();
 }
 
-void AMyPlayerController::UpdateGhostUI()
+void AMyPlayerController::ApplyGhostUIOverrides()
 {
-    if (!IsLocalController()) return;
-    if (!GhostUIWidgetInstance) return;
+    if (!IsLocalController() || !GhostUIWidgetInstance)
+    {
+        return;
+    }
 
-    AGhostCharacter* Ghost = GetGhostCharacter();
-    if (!Ghost) return;
-
-    // 오른쪽 아래 하트 옆 얼굴을 천 유령 얼굴로 바꾼다(블루프린트가 역할 얼굴로 되돌려도 매번 다시 맞춘다)
+    // 오른쪽 아래 하트 옆 얼굴을 천 유령 얼굴로 바꾼다.
+    // 블루프린트 UpdateTeamStatus가 역할(러너/술래) 얼굴로 되돌리므로, 그 호출 뒤에도 여기서 다시 맞춘다.
     if (UImage* Face = Cast<UImage>(GhostUIWidgetInstance->GetWidgetFromName(TEXT("CharacterImage"))))
     {
         if (!GhostProfileTexture)
@@ -2629,6 +2635,73 @@ void AMyPlayerController::UpdateGhostUI()
             Face->SetBrushFromTexture(GhostProfileTexture, false);
         }
     }
+
+    // 로비 유령 체험: 위쪽 남은 시간 바 / 단계 / 팀 인원(점수) 표시는 경기 전용이라 숨긴다.
+    if (IsInWaitRoomMap())
+    {
+        UWidget* Root = GhostUIWidgetInstance->GetRootWidget();
+
+        // 숨기면 안 되는 것(하트·얼굴, 물체 버튼, 쿨타임)
+        TArray<UWidget*> Keep;
+        for (const TCHAR* Name : { TEXT("CharacterImage"), TEXT("Heart1Image"), TEXT("Heart2Image"),
+                                   TEXT("Object_0"), TEXT("Object_1"), TEXT("Object_2"), TEXT("CooldownPanel") })
+        {
+            if (UWidget* W = GhostUIWidgetInstance->GetWidgetFromName(Name))
+            {
+                Keep.Add(W);
+            }
+        }
+        const auto ContainsKept = [&Keep](const UWidget* Panel)
+        {
+            for (const UWidget* K : Keep)
+            {
+                for (const UWidget* P = K; P; P = P->GetParent())
+                {
+                    if (P == Panel)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+
+        for (const TCHAR* Name : { TEXT("TimeBar"), TEXT("TimerText"), TEXT("TimeBackgrouind"), TEXT("PhaseText"),
+                                   TEXT("RedTeam_Text"), TEXT("BlueTeam_Text"), TEXT("SeekerCount"), TEXT("RunnerCount") })
+        {
+            UWidget* W = GhostUIWidgetInstance->GetWidgetFromName(Name);
+            if (!W)
+            {
+                continue;
+            }
+
+            // 지켜야 할 것을 품지 않는 가장 바깥 묶음까지 올라가서 통째로 숨긴다(배경 패널까지 함께)
+            while (UPanelWidget* Parent = W->GetParent())
+            {
+                if (Parent == Root || ContainsKept(Parent))
+                {
+                    break;
+                }
+                W = Parent;
+            }
+
+            if (W != Root && W->GetVisibility() != ESlateVisibility::Collapsed)
+            {
+                W->SetVisibility(ESlateVisibility::Collapsed);
+            }
+        }
+    }
+}
+
+void AMyPlayerController::UpdateGhostUI()
+{
+    if (!IsLocalController()) return;
+    if (!GhostUIWidgetInstance) return;
+
+    AGhostCharacter* Ghost = GetGhostCharacter();
+    if (!Ghost) return;
+
+    ApplyGhostUIOverrides();
 
     TArray<TSubclassOf<AActor>> PropClasses;
     PropClasses.SetNum(3);
@@ -2745,6 +2818,8 @@ void AMyPlayerController::PawnLeavingGame()
     if (GM && GM->ShouldKeepPawnOnDisconnect() && GetPawn())
     {
         // 기본 동작(캐릭터 파괴) 대신 조종만 해제하고 캐릭터는 월드에 남긴다.
+        // 엔진은 이 뒤에 Logout을 부르는데 그때는 이미 GetPawn()이 비어 있으므로 여기서 기억해 둔다.
+        PawnKeptOnDisconnect = GetPawn();
         UnPossess();
         return;
     }

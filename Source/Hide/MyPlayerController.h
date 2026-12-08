@@ -373,6 +373,18 @@ private:
     TObjectPtr<class UTexture2D> GhostProfileTexture;
     void ShowGhostUI();
 
+    // 유령 UI 보정: 하트 옆 얼굴을 유령 얼굴로, 로비 유령 체험에서는 위쪽 시간 / 인원 표시를 숨긴다.
+    // 블루프린트(UpdateTeamStatus 등)가 역할 얼굴과 표시를 되돌리므로 그 호출 직후마다 다시 맞춘다.
+    void ApplyGhostUIOverrides();
+
+    // 접속이 끊길 때 남겨 둔 캐릭터(엔진은 Logout 전에 조종을 풀기 때문에 따로 기억한다)
+    TWeakObjectPtr<APawn> PawnKeptOnDisconnect;
+
+public:
+    APawn* GetPawnKeptOnDisconnect() const { return PawnKeptOnDisconnect.Get(); }
+
+private:
+
     TWeakObjectPtr<AMyGameState> LastGameResultSource;
 
     // 결과 화면 위에 띄우는 대기실 복귀 카운트다운 + 방장 버튼
